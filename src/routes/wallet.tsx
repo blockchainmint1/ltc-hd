@@ -18,6 +18,8 @@ import {
 } from "@/lib/ltc/ledger-btc";
 
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
+import { SendPanel } from "@/components/ltc/send-panel";
+
 
 export const Route = createFileRoute("/wallet")({
   head: () => ({
@@ -62,6 +64,19 @@ function WalletPage() {
     () => rows.reduce((s, r) => s + (r.stats?.unconfirmed ?? 0), 0),
     [rows],
   );
+
+  // Only addresses belonging to the currently selected script type + account
+  // index can be spent in one transaction (one script type per tx).
+  const purposeForType = accountType === "bech32" ? 84 : accountType === "p2sh" ? 49 : 44;
+  const spendable = useMemo(() => {
+    const prefix = `m/${purposeForType}'/2'/${accountIndex}'/`;
+    return rows.filter((r) => r.path.startsWith(prefix) && (r.stats?.confirmed ?? 0) > 0);
+  }, [rows, purposeForType, accountIndex]);
+  const spendableTotal = useMemo(
+    () => spendable.reduce((s, r) => s + (r.stats?.confirmed ?? 0), 0),
+    [spendable],
+  );
+
 
   async function connect() {
     setConnecting(true);
@@ -407,6 +422,16 @@ function WalletPage() {
             </div>
           </Card>
         )}
+
+        <SendPanel
+          accountType={accountType}
+          accountIndex={accountIndex}
+          sources={spendable.map((r) => ({ address: r.address, path: r.path }))}
+          available={spendableTotal}
+          disabled={connecting || deepScanning}
+        />
+
+
 
         <div className="mt-8 rounded border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
           <p>

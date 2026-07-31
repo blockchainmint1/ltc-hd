@@ -73,14 +73,15 @@ function Home() {
 
         <div className="mt-16 rounded border border-border/70 bg-muted/20 p-5 text-sm">
           <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-            Read-only
+            Keys stay on device
           </div>
           <p className="mt-2 text-muted-foreground">
-            This tool does not sign, send, or store keys. To move funds, use
-            Ledger Live or another Litecoin wallet. To verify an address on
-            device, use the Verify button next to any derived address.
+            This tool never stores or asks for your seed. Sending is supported:
+            transactions are built here, but every input and output is reviewed
+            and signed on the Ledger itself.
           </p>
         </div>
+
       </main>
     </div>
   );

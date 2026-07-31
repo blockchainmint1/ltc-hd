@@ -22,7 +22,36 @@ const FORMAT: Record<LtcAccountType, "bech32" | "p2sh" | "legacy"> = {
 
 let cachedTransport: { close: () => Promise<void> } | null = null;
 
-async function connect() {
+export type SplitTx = unknown;
+
+export type LedgerBtcApp = {
+  getWalletPublicKey: (
+    path: string,
+    opts: { verify?: boolean; format?: "legacy" | "p2sh" | "bech32" },
+  ) => Promise<{ publicKey: string; bitcoinAddress: string; chainCode: string }>;
+  splitTransaction: (
+    hex: string,
+    isSegwitSupported?: boolean,
+    hasTimestamp?: boolean,
+    additionals?: string[],
+  ) => SplitTx;
+  createPaymentTransaction: (arg: {
+    inputs: Array<[SplitTx, number, string | null | undefined, number | null | undefined]>;
+    associatedKeysets: string[];
+    changePath?: string;
+    outputScriptHex: string;
+    lockTime?: number;
+    sigHashType?: number;
+    segwit?: boolean;
+    additionals: string[];
+    useTrustedInputForSegwit?: boolean;
+  }) => Promise<string>;
+};
+
+export async function connect(): Promise<{
+  transport: { close: () => Promise<void> };
+  btc: LedgerBtcApp;
+}> {
   await installLedgerBufferPolyfill();
 
   if (typeof navigator === "undefined" || !("hid" in navigator)) {
@@ -60,15 +89,18 @@ async function connect() {
   const AppBtc = (AppBtcMod.default ?? (AppBtcMod as unknown as { AppBtc: unknown }).AppBtc) as new (opts: {
     transport: unknown;
     currency: string;
-  }) => {
-    getWalletPublicKey: (
-      path: string,
-      opts: { verify?: boolean; format?: "legacy" | "p2sh" | "bech32" },
-    ) => Promise<{ publicKey: string; bitcoinAddress: string; chainCode: string }>;
-  };
+  }) => LedgerBtcApp;
   const btc = new AppBtc({ transport, currency: "litecoin" });
-  return { transport, btc };
+  return { transport: cachedTransport, btc };
 }
+
+export function clearCachedTransport() {
+  cachedTransport = null;
+}
+
+export const PURPOSE_BY_TYPE = PURPOSE;
+export const FORMAT_BY_TYPE = FORMAT;
+
 
 export async function getLtcAddresses(
   accountType: LtcAccountType,
