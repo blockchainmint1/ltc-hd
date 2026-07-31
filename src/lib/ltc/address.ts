@@ -1,7 +1,7 @@
 // Litecoin address → scriptPubKey encoding, plus output serialization for
 // Ledger's createPaymentTransaction outputScriptHex argument.
 import { base58, bech32 } from "@scure/base";
-import { sha256 } from "@noble/hashes/sha2";
+import { sha256 } from "@noble/hashes/sha2.js";
 
 const P2PKH_VERSION = 0x30; // L...
 const P2SH_VERSION = 0x32; // M...
