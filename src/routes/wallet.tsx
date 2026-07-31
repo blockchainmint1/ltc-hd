@@ -423,6 +423,16 @@ function WalletPage() {
           </Card>
         )}
 
+        <SendPanel
+          accountType={accountType}
+          accountIndex={accountIndex}
+          sources={spendable.map((r) => ({ address: r.address, path: r.path }))}
+          available={spendableTotal}
+          disabled={connecting || deepScanning}
+        />
+
+
+
         <div className="mt-8 rounded border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
           <p>
             Requires desktop Chrome, Edge, Brave, or Opera over HTTPS. Install
