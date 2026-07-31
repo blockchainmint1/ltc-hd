@@ -65,6 +65,19 @@ function WalletPage() {
     [rows],
   );
 
+  // Only addresses belonging to the currently selected script type + account
+  // index can be spent in one transaction (one script type per tx).
+  const purposeForType = accountType === "bech32" ? 84 : accountType === "p2sh" ? 49 : 44;
+  const spendable = useMemo(() => {
+    const prefix = `m/${purposeForType}'/2'/${accountIndex}'/`;
+    return rows.filter((r) => r.path.startsWith(prefix) && (r.stats?.confirmed ?? 0) > 0);
+  }, [rows, purposeForType, accountIndex]);
+  const spendableTotal = useMemo(
+    () => spendable.reduce((s, r) => s + (r.stats?.confirmed ?? 0), 0),
+    [spendable],
+  );
+
+
   async function connect() {
     setConnecting(true);
     setRows([]);
