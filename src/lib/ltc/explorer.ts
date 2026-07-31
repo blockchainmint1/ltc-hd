@@ -45,3 +45,72 @@ export function formatLtc(litoshis: number): string {
 export function explorerUrl(address: string): string {
   return `https://litecoinspace.org/address/${address}`;
 }
+
+export function txUrl(txid: string): string {
+  return `https://litecoinspace.org/tx/${txid}`;
+}
+
+export type Utxo = {
+  txid: string;
+  vout: number;
+  value: number; // litoshis
+  confirmed: boolean;
+};
+
+export async function getUtxos(address: string): Promise<Utxo[]> {
+  const r = await fetch(`${BASE}/address/${encodeURIComponent(address)}/utxo`);
+  if (!r.ok) throw new Error(`Explorer error ${r.status}`);
+  const j = (await r.json()) as Array<{
+    txid: string;
+    vout: number;
+    value: number;
+    status: { confirmed: boolean };
+  }>;
+  return j.map((u) => ({
+    txid: u.txid,
+    vout: u.vout,
+    value: u.value,
+    confirmed: !!u.status?.confirmed,
+  }));
+}
+
+export async function getTxHex(txid: string): Promise<string> {
+  const r = await fetch(`${BASE}/tx/${txid}/hex`);
+  if (!r.ok) throw new Error(`Explorer error ${r.status} fetching tx ${txid}`);
+  return (await r.text()).trim();
+}
+
+export type FeeRates = {
+  fastestFee: number;
+  halfHourFee: number;
+  hourFee: number;
+  economyFee: number;
+  minimumFee: number;
+};
+
+export async function getFeeRates(): Promise<FeeRates> {
+  const r = await fetch(`${BASE}/v1/fees/recommended`);
+  if (!r.ok) throw new Error(`Explorer error ${r.status}`);
+  return (await r.json()) as FeeRates;
+}
+
+export async function broadcastTx(rawHex: string): Promise<string> {
+  const r = await fetch(`${BASE}/tx`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: rawHex,
+  });
+  const text = (await r.text()).trim();
+  if (!r.ok) throw new Error(text || `Broadcast failed (${r.status})`);
+  return text;
+}
+
+export function parseLtc(input: string): number {
+  const s = input.trim();
+  if (!/^\d*(\.\d{0,8})?$/.test(s) || s === "" || s === ".") {
+    throw new Error("Enter a valid LTC amount (max 8 decimals)");
+  }
+  const [whole, frac = ""] = s.split(".");
+  return Number(whole || "0") * 1e8 + Number((frac + "00000000").slice(0, 8));
+}
+
