@@ -18,6 +18,8 @@ import {
 } from "@/lib/ltc/ledger-btc";
 
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
+import { SendPanel } from "@/components/ltc/send-panel";
+
 
 export const Route = createFileRoute("/wallet")({
   head: () => ({
