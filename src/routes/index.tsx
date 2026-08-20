@@ -4,17 +4,17 @@ import { Card } from "@/components/ui/card";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "LTC Ledger Reader — Read your Litecoin from a Ledger" },
+      { title: "Litecoin Wallet — Ledger or recovery phrase" },
       {
         name: "description",
         content:
-          "Read-only Litecoin wallet. Plug in a Ledger, open the Litecoin app, and see your balances across native SegWit, wrapped SegWit, and legacy accounts.",
+          "Send and receive Litecoin with a Ledger, or import a BIP39 recovery phrase. Balances across native SegWit, wrapped SegWit, and legacy accounts.",
       },
-      { property: "og:title", content: "LTC Ledger Reader — Read your Litecoin from a Ledger" },
+      { property: "og:title", content: "Litecoin Wallet — Ledger or recovery phrase" },
       {
         property: "og:description",
         content:
-          "Read-only Litecoin wallet. Plug in a Ledger, open the Litecoin app, and see your balances across native SegWit, wrapped SegWit, and legacy accounts.",
+          "Send and receive Litecoin with a Ledger, or import a BIP39 recovery phrase. Balances across native SegWit, wrapped SegWit, and legacy accounts.",
       },
     ],
   }),
