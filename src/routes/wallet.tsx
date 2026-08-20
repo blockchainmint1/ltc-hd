@@ -499,7 +499,8 @@ function WalletPage() {
               ? undefined
               : async (a) => {
                   const idx = Number(a.path.split("/").pop());
-                  await verify({ ...a, path: a.path } as Row, idx);
+                  const row = rows.find((r) => r.address === a.address);
+                  if (row) await verify(row, idx);
                 }
           }
         />
