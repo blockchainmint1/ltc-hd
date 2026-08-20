@@ -64,6 +64,33 @@ function WalletPage() {
   const [source, setSource] = useState<"ledger" | "seed">(initialSource ?? "ledger");
   const [secret, setSecret] = useState<SeedSecret | null>(null);
   const usingSeed = source === "seed" && secret !== null;
+  const [wifs, setWifs] = useState<Record<string, string>>({});
+
+  function toggleWif(path: string) {
+    setWifs((prev) => {
+      if (prev[path]) {
+        const next = { ...prev };
+        delete next[path];
+        return next;
+      }
+      if (!secret) return prev;
+      try {
+        return { ...prev, [path]: wifForPath(secret, path) };
+      } catch (e) {
+        toast.error(`Key export failed: ${e instanceof Error ? e.message : String(e)}`);
+        return prev;
+      }
+    });
+  }
+
+  async function copyWif(wif: string) {
+    try {
+      await navigator.clipboard.writeText(wif);
+      toast.success("Private key copied — handle with care");
+    } catch {
+      toast.error("Clipboard blocked by the browser");
+    }
+  }
 
 
   const totalConfirmed = useMemo(
