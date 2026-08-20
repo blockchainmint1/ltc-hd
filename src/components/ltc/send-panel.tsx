@@ -10,6 +10,8 @@ import type { LtcAccountType } from "@/lib/ltc/ledger-btc";
 import { formatLtc, getFeeRates, parseLtc, txUrl } from "@/lib/ltc/explorer";
 import { isValidLtcAddress } from "@/lib/ltc/address";
 import { sendLtc, type SendResult, type SourceAddress } from "@/lib/ltc/send";
+import { sendLtcFromSeed } from "@/lib/ltc/send-seed";
+import type { SeedSecret } from "@/lib/ltc/keys";
 
 type Props = {
   accountType: LtcAccountType;
@@ -19,9 +21,11 @@ type Props = {
   /** Spendable confirmed balance across those addresses, in litoshis. */
   available: number;
   disabled?: boolean;
+  /** When set, sign locally from this seed instead of on a Ledger. */
+  secret?: SeedSecret | null;
 };
 
-export function SendPanel({ accountType, accountIndex, sources, available, disabled }: Props) {
+export function SendPanel({ accountType, accountIndex, sources, available, disabled, secret }: Props) {
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [sendMax, setSendMax] = useState(false);
@@ -57,7 +61,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
     }
     setSending(true);
     try {
-      const r = await sendLtc({
+      const args = {
         accountType,
         accountIndex,
         sources,
@@ -66,7 +70,10 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
         sendMax,
         feeRate,
         onProgress: setProgress,
-      });
+      };
+      const r = secret
+        ? await sendLtcFromSeed({ ...args, secret })
+        : await sendLtc(args);
       setResult(r);
       setTo("");
       setAmount("");
@@ -121,7 +128,8 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
       <p className="mt-2 text-xs text-muted-foreground">
         Spends the scanned addresses of this account ({sources.length} address
         {sources.length === 1 ? "" : "es"} · {formatLtc(available)} LTC available). Change returns
-        to a fresh address on the same account. Your Ledger signs and confirms every output.
+        to a fresh address on the same account.{" "}
+        {secret ? "Signed locally in your browser from the imported seed." : "Your Ledger signs and confirms every output."}
       </p>
 
       <div className="mt-5 grid gap-4">
@@ -190,13 +198,13 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
               </>
             ) : (
               <>
-                <Send className="mr-2 h-4 w-4" /> Review on Ledger
+                <Send className="mr-2 h-4 w-4" /> {secret ? "Sign & send" : "Review on Ledger"}
               </>
             )}
           </Button>
           {!sources.length && (
             <p className="text-xs text-muted-foreground">
-              Connect and read addresses first — the scan defines what can be spent.
+              Scan addresses first — the scan defines what can be spent.
             </p>
           )}
           {progress && <p className="font-mono text-xs text-muted-foreground">{progress}</p>}

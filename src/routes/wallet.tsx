@@ -19,6 +19,8 @@ import {
 
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
 import { SendPanel } from "@/components/ltc/send-panel";
+import { SeedUnlock } from "@/components/ltc/seed-unlock";
+import { deriveSeedAddresses, type SeedSecret } from "@/lib/ltc/keys";
 
 
 export const Route = createFileRoute("/wallet")({
@@ -54,6 +56,9 @@ function WalletPage() {
   const [verifying, setVerifying] = useState<string | null>(null);
   const [deepScanning, setDeepScanning] = useState(false);
   const [deepProgress, setDeepProgress] = useState<string>("");
+  const [source, setSource] = useState<"ledger" | "seed">("ledger");
+  const [secret, setSecret] = useState<SeedSecret | null>(null);
+  const usingSeed = source === "seed" && secret !== null;
 
 
   const totalConfirmed = useMemo(
@@ -82,8 +87,14 @@ function WalletPage() {
     setConnecting(true);
     setRows([]);
     try {
-      toast.info("Requesting Ledger — open the Litecoin app on your device");
-      const addrs = await getLtcAddresses(accountType, count, accountIndex, 0);
+      if (usingSeed) {
+        toast.info("Deriving addresses from your seed…");
+      } else {
+        toast.info("Requesting Ledger — open the Litecoin app on your device");
+      }
+      const addrs = usingSeed
+        ? deriveSeedAddresses(secret!, accountType, count, accountIndex, 0)
+        : await getLtcAddresses(accountType, count, accountIndex, 0);
       const initial: Row[] = addrs.map((a) => ({ ...a, loading: true }));
       setRows(initial);
       // fetch balances in parallel
@@ -112,7 +123,7 @@ function WalletPage() {
       toast.success(`Loaded ${addrs.length} address${addrs.length === 1 ? "" : "es"}`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      toast.error(`Ledger read failed: ${msg}`);
+      toast.error(`${usingSeed ? "Derivation" : "Ledger read"} failed: ${msg}`);
       // eslint-disable-next-line no-console
       console.error("[ltc-ledger]", e);
     } finally {
@@ -123,13 +134,17 @@ function WalletPage() {
   async function deepScan() {
     setDeepScanning(true);
     setRows([]);
-    setDeepProgress("Opening Ledger…");
+    setDeepProgress(usingSeed ? "Deriving from seed…" : "Opening Ledger…");
     const GAP_LIMIT = 20;
     const MAX_ACCOUNTS = 5; // account indices 0..4
     const types: LtcAccountType[] = ["bech32", "p2sh", "legacy"];
     const found: Row[] = [];
     try {
-      toast.info("Deep scan — open the Litecoin app on your device");
+      toast.info(
+        usingSeed
+          ? "Deep scan — deriving from your seed"
+          : "Deep scan — open the Litecoin app on your device",
+      );
       // Build discovery plan: for each type × accountIndex × chain, walk
       // indices until GAP_LIMIT consecutive unused addresses are seen.
       // We can't precompute all jobs (each depends on previous results),
@@ -166,9 +181,23 @@ function WalletPage() {
 
         setDeepProgress(`Deriving ${jobs.length} address${jobs.length === 1 ? "" : "es"}…`);
         const roundResults: Array<{ job: typeof jobs[number]; addr: LtcAddress }> = [];
-        await deriveLtcAddresses(jobs, (job, addr) => {
-          roundResults.push({ job, addr });
-        });
+        if (usingSeed) {
+          for (const job of jobs) {
+            const [addr] = deriveSeedAddresses(
+              secret!,
+              job.accountType,
+              1,
+              job.accountIndex,
+              job.chain,
+              job.index,
+            );
+            roundResults.push({ job, addr });
+          }
+        } else {
+          await deriveLtcAddresses(jobs, (job, addr) => {
+            roundResults.push({ job, addr });
+          });
+        }
 
         // Look up stats for this round in parallel.
         setDeepProgress(`Checking balances for ${roundResults.length} address${roundResults.length === 1 ? "" : "es"}…`);
@@ -245,13 +274,26 @@ function WalletPage() {
       <Toaster />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
         <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl">
-          Ledger · Litecoin
+          Litecoin Wallet
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Open the Litecoin app on your device, then click Connect.
+          {source === "ledger"
+            ? "Open the Litecoin app on your device, then click Connect."
+            : "Import a BIP39 recovery phrase — derived and signed in your browser."}
         </p>
 
         <Card className="mt-8 p-4 sm:p-6">
+          <Tabs value={source} onValueChange={(v) => setSource(v as "ledger" | "seed")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="ledger">Ledger device</TabsTrigger>
+              <TabsTrigger value="seed">Recovery phrase</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </Card>
+
+        {source === "seed" && <SeedUnlock secret={secret} onChange={setSecret} />}
+
+        <Card className="mt-6 p-4 sm:p-6">
           <Tabs
             value={accountType}
             onValueChange={(v) => setAccountType(v as LtcAccountType)}
@@ -298,13 +340,17 @@ function WalletPage() {
             </div>
             <Button
               onClick={connect}
-              disabled={connecting}
+              disabled={connecting || (source === "seed" && !secret)}
               className="font-mono"
             >
               {connecting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Reading…
                 </>
+              ) : usingSeed ? (
+                <>Derive addresses →</>
+              ) : source === "seed" ? (
+                <>Load a seed first</>
               ) : (
                 <>Connect Ledger →</>
               )}
@@ -314,7 +360,7 @@ function WalletPage() {
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border/60 pt-4">
             <Button
               onClick={deepScan}
-              disabled={deepScanning || connecting}
+              disabled={deepScanning || connecting || (source === "seed" && !secret)}
               variant="secondary"
               className="font-mono"
             >
@@ -391,23 +437,25 @@ function WalletPage() {
                     {r.address}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => verify(r, i)}
-                      disabled={verifying !== null}
-                      className="font-mono text-xs"
-                    >
-                      {verifying === r.address ? (
-                        <>
-                          <Loader2 className="mr-1 h-3 w-3 animate-spin" /> Verifying…
-                        </>
-                      ) : (
-                        <>
-                          <ShieldCheck className="mr-1 h-3 w-3" /> Verify on device
-                        </>
-                      )}
-                    </Button>
+                    {!usingSeed && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => verify(r, i)}
+                        disabled={verifying !== null}
+                        className="font-mono text-xs"
+                      >
+                        {verifying === r.address ? (
+                          <>
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" /> Verifying…
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="mr-1 h-3 w-3" /> Verify on device
+                          </>
+                        )}
+                      </Button>
+                    )}
                     <a
                       href={explorerUrl(r.address)}
                       target="_blank"
@@ -429,16 +477,17 @@ function WalletPage() {
           sources={spendable.map((r) => ({ address: r.address, path: r.path }))}
           available={spendableTotal}
           disabled={connecting || deepScanning}
+          secret={usingSeed ? secret : null}
         />
 
 
 
         <div className="mt-8 rounded border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
           <p>
-            Requires desktop Chrome, Edge, Brave, or Opera over HTTPS. Install
-            the Litecoin app on your Ledger via Ledger Live and open it before
-            clicking Connect. Balances come from the public litecoinspace.org
-            API.
+            {source === "ledger"
+              ? "Ledger mode requires desktop Chrome, Edge, Brave, or Opera over HTTPS. Install the Litecoin app via Ledger Live and open it before clicking Connect."
+              : "Seed mode derives keys and signs transactions entirely in your browser. The phrase lives in memory only — it is never stored or transmitted. Use a hardware wallet for large balances."}{" "}
+            Balances come from the public litecoinspace.org API.
           </p>
         </div>
       </main>
