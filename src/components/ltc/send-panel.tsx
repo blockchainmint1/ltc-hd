@@ -61,7 +61,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
     }
     setSending(true);
     try {
-      const r = await sendLtc({
+      const args = {
         accountType,
         accountIndex,
         sources,
@@ -70,7 +70,10 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
         sendMax,
         feeRate,
         onProgress: setProgress,
-      });
+      };
+      const r = secret
+        ? await sendLtcFromSeed({ ...args, secret })
+        : await sendLtc(args);
       setResult(r);
       setTo("");
       setAmount("");
