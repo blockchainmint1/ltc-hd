@@ -123,7 +123,7 @@ function WalletPage() {
       toast.success(`Loaded ${addrs.length} address${addrs.length === 1 ? "" : "es"}`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      toast.error(`Ledger read failed: ${msg}`);
+      toast.error(`${usingSeed ? "Derivation" : "Ledger read"} failed: ${msg}`);
       // eslint-disable-next-line no-console
       console.error("[ltc-ledger]", e);
     } finally {
