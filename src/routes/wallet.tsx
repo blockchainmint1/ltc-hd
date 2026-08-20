@@ -56,6 +56,9 @@ function WalletPage() {
   const [verifying, setVerifying] = useState<string | null>(null);
   const [deepScanning, setDeepScanning] = useState(false);
   const [deepProgress, setDeepProgress] = useState<string>("");
+  const [source, setSource] = useState<"ledger" | "seed">("ledger");
+  const [secret, setSecret] = useState<SeedSecret | null>(null);
+  const usingSeed = source === "seed" && secret !== null;
 
 
   const totalConfirmed = useMemo(
