@@ -140,7 +140,11 @@ function WalletPage() {
     const types: LtcAccountType[] = ["bech32", "p2sh", "legacy"];
     const found: Row[] = [];
     try {
-      toast.info("Deep scan — open the Litecoin app on your device");
+      toast.info(
+        usingSeed
+          ? "Deep scan — deriving from your seed"
+          : "Deep scan — open the Litecoin app on your device",
+      );
       // Build discovery plan: for each type × accountIndex × chain, walk
       // indices until GAP_LIMIT consecutive unused addresses are seen.
       // We can't precompute all jobs (each depends on previous results),
