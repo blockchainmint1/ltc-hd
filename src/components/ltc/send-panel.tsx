@@ -10,6 +10,8 @@ import type { LtcAccountType } from "@/lib/ltc/ledger-btc";
 import { formatLtc, getFeeRates, parseLtc, txUrl } from "@/lib/ltc/explorer";
 import { isValidLtcAddress } from "@/lib/ltc/address";
 import { sendLtc, type SendResult, type SourceAddress } from "@/lib/ltc/send";
+import { sendLtcFromSeed } from "@/lib/ltc/send-seed";
+import type { SeedSecret } from "@/lib/ltc/keys";
 
 type Props = {
   accountType: LtcAccountType;
@@ -19,9 +21,11 @@ type Props = {
   /** Spendable confirmed balance across those addresses, in litoshis. */
   available: number;
   disabled?: boolean;
+  /** When set, sign locally from this seed instead of on a Ledger. */
+  secret?: SeedSecret | null;
 };
 
-export function SendPanel({ accountType, accountIndex, sources, available, disabled }: Props) {
+export function SendPanel({ accountType, accountIndex, sources, available, disabled, secret }: Props) {
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [sendMax, setSendMax] = useState(false);
