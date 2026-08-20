@@ -3,13 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api")({
   head: () => ({
     meta: [
-      { title: "API — LTC Ledger Reader" },
+      { title: "API — LTC Wallet" },
       {
         name: "description",
         content:
-          "There is no hosted API. LTC Ledger Reader is a browser-only client that talks to a Ledger device over WebHID and to litecoinspace.org for balances.",
+          "There is no hosted API. LTC Wallet is a browser-only client that talks to a Ledger device over WebHID and to litecoinspace.org for balances.",
       },
-      { property: "og:title", content: "API — LTC Ledger Reader" },
+      { property: "og:title", content: "API — LTC Wallet" },
       {
         property: "og:description",
         content: "Browser-only client. Ledger over WebHID, balances from litecoinspace.org.",
@@ -33,7 +33,7 @@ function ApiPage() {
             There is no backend API.
           </div>
           <p>
-            LTC Ledger Reader is a fully client-side application. No server
+            LTC Wallet is a fully client-side application. No server
             holds accounts, addresses, or keys. Your browser talks directly to
             two things:
           </p>

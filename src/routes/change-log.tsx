@@ -16,6 +16,7 @@ const ENTRIES: ChangelogEntry[] = [
       "Send LTC: coin selection, live fee rates, send-max, fresh change addresses",
       "Recovery-phrase import as an alternative to Ledger — BIP39 (12–24 words) with optional passphrase",
       "Seed keys are derived and transactions signed entirely in the browser; the phrase is held in memory only",
+      "Receive panel: next unused address, QR code, litecoin: payment URI with amount/label, and on-device verification",
       "Deep scan and address derivation work with either signing source",
     ],
   },
@@ -49,9 +50,9 @@ const ENTRIES: ChangelogEntry[] = [
 export const Route = createFileRoute("/change-log")({
   head: () => ({
     meta: [
-      { title: "Changelog — LTC Ledger Reader" },
+      { title: "Changelog — LTC Wallet" },
       { name: "description", content: "Version history and updates." },
-      { property: "og:title", content: "Changelog — LTC Ledger Reader" },
+      { property: "og:title", content: "Changelog — LTC Wallet" },
       { property: "og:description", content: "Version history and updates." },
     ],
   }),

@@ -19,20 +19,24 @@ import {
 
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
 import { SendPanel } from "@/components/ltc/send-panel";
+import { ReceivePanel, type ReceiveAddress } from "@/components/ltc/receive-panel";
 import { SeedUnlock } from "@/components/ltc/seed-unlock";
 import { deriveSeedAddresses, type SeedSecret } from "@/lib/ltc/keys";
 
 
 export const Route = createFileRoute("/wallet")({
+  validateSearch: (search: Record<string, unknown>): { source?: "ledger" | "seed" } => ({
+    source: search.source === "seed" ? "seed" : search.source === "ledger" ? "ledger" : undefined,
+  }),
   head: () => ({
     meta: [
-      { title: "Wallet — LTC Ledger Reader" },
+      { title: "Wallet — LTC Wallet" },
       {
         name: "description",
         content:
           "Connect a Ledger with the Litecoin app open. Derive receive addresses across native SegWit, wrapped SegWit, and legacy accounts, and see live balances.",
       },
-      { property: "og:title", content: "Wallet — LTC Ledger Reader" },
+      { property: "og:title", content: "Wallet — LTC Wallet" },
       { property: "og:description", content: "Read Litecoin balances from a Ledger device." },
     ],
   }),
@@ -48,6 +52,7 @@ const ACCOUNT_LABELS: Record<LtcAccountType, string> = {
 };
 
 function WalletPage() {
+  const { source: initialSource } = Route.useSearch();
   const [accountType, setAccountType] = useState<LtcAccountType>("bech32");
   const [count, setCount] = useState(5);
   const [accountIndex, setAccountIndex] = useState(0);
@@ -56,7 +61,7 @@ function WalletPage() {
   const [verifying, setVerifying] = useState<string | null>(null);
   const [deepScanning, setDeepScanning] = useState(false);
   const [deepProgress, setDeepProgress] = useState<string>("");
-  const [source, setSource] = useState<"ledger" | "seed">("ledger");
+  const [source, setSource] = useState<"ledger" | "seed">(initialSource ?? "ledger");
   const [secret, setSecret] = useState<SeedSecret | null>(null);
   const usingSeed = source === "seed" && secret !== null;
 
@@ -77,6 +82,21 @@ function WalletPage() {
     const prefix = `m/${purposeForType}'/2'/${accountIndex}'/`;
     return rows.filter((r) => r.path.startsWith(prefix) && (r.stats?.confirmed ?? 0) > 0);
   }, [rows, purposeForType, accountIndex]);
+  const receiveAddresses = useMemo<ReceiveAddress[]>(() => {
+    const prefix = `m/${purposeForType}'/2'/${accountIndex}'/0/`;
+    return rows
+      .filter((r) => r.path.startsWith(prefix))
+      .sort(
+        (a, b) =>
+          Number(a.path.split("/").pop()) - Number(b.path.split("/").pop()),
+      )
+      .map((r) => ({
+        address: r.address,
+        path: r.path,
+        used: (r.stats?.txCount ?? 0) > 0,
+      }));
+  }, [rows, purposeForType, accountIndex]);
+
   const spendableTotal = useMemo(
     () => spendable.reduce((s, r) => s + (r.stats?.confirmed ?? 0), 0),
     [spendable],
@@ -470,6 +490,20 @@ function WalletPage() {
             </div>
           </Card>
         )}
+
+        <ReceivePanel
+          addresses={receiveAddresses}
+          verifying={verifying}
+          onVerify={
+            usingSeed
+              ? undefined
+              : async (a) => {
+                  const idx = Number(a.path.split("/").pop());
+                  const row = rows.find((r) => r.address === a.address);
+                  if (row) await verify(row, idx);
+                }
+          }
+        />
 
         <SendPanel
           accountType={accountType}

@@ -4,9 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy — LTC Ledger Reader" },
-      { name: "description", content: "How LTC Ledger Reader handles your data. Self-custody, browser-only, no accounts, no tracking." },
-      { property: "og:title", content: "Privacy — LTC Ledger Reader" },
+      { title: "Privacy — LTC Wallet" },
+      { name: "description", content: "How LTC Wallet handles your data. Self-custody, browser-only, no accounts, no tracking." },
+      { property: "og:title", content: "Privacy — LTC Wallet" },
       { property: "og:description", content: "Self-custody, browser-only, no accounts, no tracking." },
     ],
   }),
@@ -25,7 +25,7 @@ function PrivacyPage() {
 
         <section className="mt-10 space-y-6 text-sm leading-relaxed text-muted-foreground">
           <p>
-            LTC Ledger Reader is a self-custody wallet that runs entirely in your browser. There is no account to
+            LTC Wallet is a self-custody wallet that runs entirely in your browser. There is no account to
             sign up for, no server that knows who you are, and no analytics or tracking pixels on this site.
           </p>
 
