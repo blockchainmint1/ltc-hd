@@ -340,13 +340,17 @@ function WalletPage() {
             </div>
             <Button
               onClick={connect}
-              disabled={connecting}
+              disabled={connecting || (source === "seed" && !secret)}
               className="font-mono"
             >
               {connecting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Reading…
                 </>
+              ) : usingSeed ? (
+                <>Derive addresses →</>
+              ) : source === "seed" ? (
+                <>Load a seed first</>
               ) : (
                 <>Connect Ledger →</>
               )}
@@ -356,7 +360,7 @@ function WalletPage() {
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border/60 pt-4">
             <Button
               onClick={deepScan}
-              disabled={deepScanning || connecting}
+              disabled={deepScanning || connecting || (source === "seed" && !secret)}
               variant="secondary"
               className="font-mono"
             >
