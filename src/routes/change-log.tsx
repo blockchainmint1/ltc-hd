@@ -10,6 +10,16 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.1.0",
+    date: "2026-08-20",
+    changes: [
+      "Send LTC: coin selection, live fee rates, send-max, fresh change addresses",
+      "Recovery-phrase import as an alternative to Ledger — BIP39 (12–24 words) with optional passphrase",
+      "Seed keys are derived and transactions signed entirely in the browser; the phrase is held in memory only",
+      "Deep scan and address derivation work with either signing source",
+    ],
+  },
+  {
     version: "v2.0.0",
     date: "2026-07-19",
     changes: [
