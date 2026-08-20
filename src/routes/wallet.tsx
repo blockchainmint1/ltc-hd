@@ -274,13 +274,26 @@ function WalletPage() {
       <Toaster />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
         <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl">
-          Ledger · Litecoin
+          Litecoin Wallet
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Open the Litecoin app on your device, then click Connect.
+          {source === "ledger"
+            ? "Open the Litecoin app on your device, then click Connect."
+            : "Import a BIP39 recovery phrase — derived and signed in your browser."}
         </p>
 
         <Card className="mt-8 p-4 sm:p-6">
+          <Tabs value={source} onValueChange={(v) => setSource(v as "ledger" | "seed")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="ledger">Ledger device</TabsTrigger>
+              <TabsTrigger value="seed">Recovery phrase</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </Card>
+
+        {source === "seed" && <SeedUnlock secret={secret} onChange={setSecret} />}
+
+        <Card className="mt-6 p-4 sm:p-6">
           <Tabs
             value={accountType}
             onValueChange={(v) => setAccountType(v as LtcAccountType)}
