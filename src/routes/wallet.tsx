@@ -133,6 +133,7 @@ function WalletPage() {
   async function connect() {
     setConnecting(true);
     setRows([]);
+    setWifs({});
     try {
       if (usingSeed) {
         toast.info("Deriving addresses from your seed…");
@@ -181,6 +182,7 @@ function WalletPage() {
   async function deepScan() {
     setDeepScanning(true);
     setRows([]);
+    setWifs({});
     setDeepProgress(usingSeed ? "Deriving from seed…" : "Opening Ledger…");
     const GAP_LIMIT = 20;
     const MAX_ACCOUNTS = 5; // account indices 0..4
@@ -338,7 +340,7 @@ function WalletPage() {
           </Tabs>
         </Card>
 
-        {source === "seed" && <SeedUnlock secret={secret} onChange={setSecret} />}
+        {source === "seed" && <SeedUnlock secret={secret} onChange={(s) => { setWifs({}); setSecret(s); }} />}
 
         <Card className="mt-6 p-4 sm:p-6">
           <Tabs
