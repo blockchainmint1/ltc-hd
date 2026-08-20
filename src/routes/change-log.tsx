@@ -50,9 +50,9 @@ const ENTRIES: ChangelogEntry[] = [
 export const Route = createFileRoute("/change-log")({
   head: () => ({
     meta: [
-      { title: "Changelog — LTC Ledger Reader" },
+      { title: "Changelog — LTC Wallet" },
       { name: "description", content: "Version history and updates." },
-      { property: "og:title", content: "Changelog — LTC Ledger Reader" },
+      { property: "og:title", content: "Changelog — LTC Wallet" },
       { property: "og:description", content: "Version history and updates." },
     ],
   }),

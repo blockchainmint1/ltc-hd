@@ -30,13 +30,13 @@ export const Route = createFileRoute("/wallet")({
   }),
   head: () => ({
     meta: [
-      { title: "Wallet — LTC Ledger Reader" },
+      { title: "Wallet — LTC Wallet" },
       {
         name: "description",
         content:
           "Connect a Ledger with the Litecoin app open. Derive receive addresses across native SegWit, wrapped SegWit, and legacy accounts, and see live balances.",
       },
-      { property: "og:title", content: "Wallet — LTC Ledger Reader" },
+      { property: "og:title", content: "Wallet — LTC Wallet" },
       { property: "og:description", content: "Read Litecoin balances from a Ledger device." },
     ],
   }),
