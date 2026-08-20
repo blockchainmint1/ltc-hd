@@ -477,6 +477,7 @@ function WalletPage() {
           sources={spendable.map((r) => ({ address: r.address, path: r.path }))}
           available={spendableTotal}
           disabled={connecting || deepScanning}
+          secret={usingSeed ? secret : null}
         />
 
 
