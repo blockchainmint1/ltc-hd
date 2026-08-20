@@ -134,7 +134,7 @@ function WalletPage() {
   async function deepScan() {
     setDeepScanning(true);
     setRows([]);
-    setDeepProgress("Opening Ledger…");
+    setDeepProgress(usingSeed ? "Deriving from seed…" : "Opening Ledger…");
     const GAP_LIMIT = 20;
     const MAX_ACCOUNTS = 5; // account indices 0..4
     const types: LtcAccountType[] = ["bech32", "p2sh", "legacy"];
