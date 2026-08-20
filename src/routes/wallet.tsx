@@ -87,8 +87,14 @@ function WalletPage() {
     setConnecting(true);
     setRows([]);
     try {
-      toast.info("Requesting Ledger — open the Litecoin app on your device");
-      const addrs = await getLtcAddresses(accountType, count, accountIndex, 0);
+      if (usingSeed) {
+        toast.info("Deriving addresses from your seed…");
+      } else {
+        toast.info("Requesting Ledger — open the Litecoin app on your device");
+      }
+      const addrs = usingSeed
+        ? deriveSeedAddresses(secret!, accountType, count, accountIndex, 0)
+        : await getLtcAddresses(accountType, count, accountIndex, 0);
       const initial: Row[] = addrs.map((a) => ({ ...a, loading: true }));
       setRows(initial);
       // fetch balances in parallel
