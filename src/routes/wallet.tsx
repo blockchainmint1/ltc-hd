@@ -437,23 +437,25 @@ function WalletPage() {
                     {r.address}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => verify(r, i)}
-                      disabled={verifying !== null}
-                      className="font-mono text-xs"
-                    >
-                      {verifying === r.address ? (
-                        <>
-                          <Loader2 className="mr-1 h-3 w-3 animate-spin" /> Verifying…
-                        </>
-                      ) : (
-                        <>
-                          <ShieldCheck className="mr-1 h-3 w-3" /> Verify on device
-                        </>
-                      )}
-                    </Button>
+                    {!usingSeed && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => verify(r, i)}
+                        disabled={verifying !== null}
+                        className="font-mono text-xs"
+                      >
+                        {verifying === r.address ? (
+                          <>
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" /> Verifying…
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="mr-1 h-3 w-3" /> Verify on device
+                          </>
+                        )}
+                      </Button>
+                    )}
                     <a
                       href={explorerUrl(r.address)}
                       target="_blank"
