@@ -19,6 +19,8 @@ import {
 
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
 import { SendPanel } from "@/components/ltc/send-panel";
+import { SeedUnlock } from "@/components/ltc/seed-unlock";
+import { deriveSeedAddresses, type SeedSecret } from "@/lib/ltc/keys";
 
 
 export const Route = createFileRoute("/wallet")({
