@@ -130,3 +130,19 @@ export function accountXpub(
 }
 
 export { masterKey };
+
+// ---- WIF export (seed mode only) -------------------------------------------
+const WIF_VERSION = 0xb0; // Litecoin mainnet
+
+/** Encode a 32-byte private key as a compressed-pubkey WIF string. */
+export function privateKeyToWif(priv: Uint8Array): string {
+  if (priv.length !== 32) throw new Error("Bad private key length");
+  return base58check(WIF_VERSION, Uint8Array.from([...priv, 0x01]));
+}
+
+/** WIF for a full BIP32 path like m/84'/2'/0'/0/3 derived from the seed. */
+export function wifForPath(secret: SeedSecret, path: string): string {
+  const node = masterKey(secret).derive(path);
+  if (!node.privateKey) throw new Error("No private key at this path");
+  return privateKeyToWif(node.privateKey);
+}

@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { ExternalLink, ShieldCheck, Loader2 } from "lucide-react";
+import { ExternalLink, ShieldCheck, Loader2, KeyRound, EyeOff, Copy } from "lucide-react";
 
 import {
   getLtcAddresses,
@@ -21,7 +21,7 @@ import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/l
 import { SendPanel } from "@/components/ltc/send-panel";
 import { ReceivePanel, type ReceiveAddress } from "@/components/ltc/receive-panel";
 import { SeedUnlock } from "@/components/ltc/seed-unlock";
-import { deriveSeedAddresses, type SeedSecret } from "@/lib/ltc/keys";
+import { deriveSeedAddresses, wifForPath, type SeedSecret } from "@/lib/ltc/keys";
 
 
 export const Route = createFileRoute("/wallet")({
@@ -64,6 +64,33 @@ function WalletPage() {
   const [source, setSource] = useState<"ledger" | "seed">(initialSource ?? "ledger");
   const [secret, setSecret] = useState<SeedSecret | null>(null);
   const usingSeed = source === "seed" && secret !== null;
+  const [wifs, setWifs] = useState<Record<string, string>>({});
+
+  function toggleWif(path: string) {
+    setWifs((prev) => {
+      if (prev[path]) {
+        const next = { ...prev };
+        delete next[path];
+        return next;
+      }
+      if (!secret) return prev;
+      try {
+        return { ...prev, [path]: wifForPath(secret, path) };
+      } catch (e) {
+        toast.error(`Key export failed: ${e instanceof Error ? e.message : String(e)}`);
+        return prev;
+      }
+    });
+  }
+
+  async function copyWif(wif: string) {
+    try {
+      await navigator.clipboard.writeText(wif);
+      toast.success("Private key copied — handle with care");
+    } catch {
+      toast.error("Clipboard blocked by the browser");
+    }
+  }
 
 
   const totalConfirmed = useMemo(
@@ -106,6 +133,7 @@ function WalletPage() {
   async function connect() {
     setConnecting(true);
     setRows([]);
+    setWifs({});
     try {
       if (usingSeed) {
         toast.info("Deriving addresses from your seed…");
@@ -154,6 +182,7 @@ function WalletPage() {
   async function deepScan() {
     setDeepScanning(true);
     setRows([]);
+    setWifs({});
     setDeepProgress(usingSeed ? "Deriving from seed…" : "Opening Ledger…");
     const GAP_LIMIT = 20;
     const MAX_ACCOUNTS = 5; // account indices 0..4
@@ -311,7 +340,7 @@ function WalletPage() {
           </Tabs>
         </Card>
 
-        {source === "seed" && <SeedUnlock secret={secret} onChange={setSecret} />}
+        {source === "seed" && <SeedUnlock secret={secret} onChange={(s) => { setWifs({}); setSecret(s); }} />}
 
         <Card className="mt-6 p-4 sm:p-6">
           <Tabs
@@ -476,6 +505,24 @@ function WalletPage() {
                         )}
                       </Button>
                     )}
+                    {usingSeed && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="font-mono text-xs"
+                        onClick={() => toggleWif(r.path)}
+                      >
+                        {wifs[r.path] ? (
+                          <>
+                            <EyeOff className="mr-1 h-3 w-3" /> Hide key
+                          </>
+                        ) : (
+                          <>
+                            <KeyRound className="mr-1 h-3 w-3" /> Show private key (WIF)
+                          </>
+                        )}
+                      </Button>
+                    )}
                     <a
                       href={explorerUrl(r.address)}
                       target="_blank"
@@ -485,6 +532,29 @@ function WalletPage() {
                       <ExternalLink className="mr-1 h-3 w-3" /> Explorer
                     </a>
                   </div>
+                  {wifs[r.path] && (
+                    <div className="mt-3 rounded border border-destructive/50 bg-destructive/5 p-3">
+                      <div className="font-mono text-xs uppercase tracking-widest text-destructive">
+                        Private key (WIF · compressed)
+                      </div>
+                      <div className="mt-2 break-all font-mono text-sm text-foreground">
+                        {wifs[r.path]}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="font-mono text-xs"
+                          onClick={() => copyWif(wifs[r.path])}
+                        >
+                          <Copy className="mr-1 h-3 w-3" /> Copy WIF
+                        </Button>
+                        <span className="text-xs text-muted-foreground">
+                          Anyone with this key can spend this address. Never share or paste it online.
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
