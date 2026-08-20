@@ -476,6 +476,24 @@ function WalletPage() {
                         )}
                       </Button>
                     )}
+                    {usingSeed && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="font-mono text-xs"
+                        onClick={() => toggleWif(r.path)}
+                      >
+                        {wifs[r.path] ? (
+                          <>
+                            <EyeOff className="mr-1 h-3 w-3" /> Hide key
+                          </>
+                        ) : (
+                          <>
+                            <KeyRound className="mr-1 h-3 w-3" /> Show private key (WIF)
+                          </>
+                        )}
+                      </Button>
+                    )}
                     <a
                       href={explorerUrl(r.address)}
                       target="_blank"
