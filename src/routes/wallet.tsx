@@ -25,6 +25,9 @@ import { deriveSeedAddresses, type SeedSecret } from "@/lib/ltc/keys";
 
 
 export const Route = createFileRoute("/wallet")({
+  validateSearch: (search: Record<string, unknown>): { source?: "ledger" | "seed" } => ({
+    source: search.source === "seed" ? "seed" : search.source === "ledger" ? "ledger" : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Wallet — LTC Ledger Reader" },
@@ -49,6 +52,7 @@ const ACCOUNT_LABELS: Record<LtcAccountType, string> = {
 };
 
 function WalletPage() {
+  const { source: initialSource } = Route.useSearch();
   const [accountType, setAccountType] = useState<LtcAccountType>("bech32");
   const [count, setCount] = useState(5);
   const [accountIndex, setAccountIndex] = useState(0);
@@ -57,7 +61,7 @@ function WalletPage() {
   const [verifying, setVerifying] = useState<string | null>(null);
   const [deepScanning, setDeepScanning] = useState(false);
   const [deepProgress, setDeepProgress] = useState<string>("");
-  const [source, setSource] = useState<"ledger" | "seed">("ledger");
+  const [source, setSource] = useState<"ledger" | "seed">(initialSource ?? "ledger");
   const [secret, setSecret] = useState<SeedSecret | null>(null);
   const usingSeed = source === "seed" && secret !== null;
 
