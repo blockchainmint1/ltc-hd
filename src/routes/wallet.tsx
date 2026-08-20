@@ -181,9 +181,23 @@ function WalletPage() {
 
         setDeepProgress(`Deriving ${jobs.length} address${jobs.length === 1 ? "" : "es"}…`);
         const roundResults: Array<{ job: typeof jobs[number]; addr: LtcAddress }> = [];
-        await deriveLtcAddresses(jobs, (job, addr) => {
-          roundResults.push({ job, addr });
-        });
+        if (usingSeed) {
+          for (const job of jobs) {
+            const [addr] = deriveSeedAddresses(
+              secret!,
+              job.accountType,
+              1,
+              job.accountIndex,
+              job.chain,
+              job.index,
+            );
+            roundResults.push({ job, addr });
+          }
+        } else {
+          await deriveLtcAddresses(jobs, (job, addr) => {
+            roundResults.push({ job, addr });
+          });
+        }
 
         // Look up stats for this round in parallel.
         setDeepProgress(`Checking balances for ${roundResults.length} address${roundResults.length === 1 ? "" : "es"}…`);
