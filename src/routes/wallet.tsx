@@ -530,6 +530,29 @@ function WalletPage() {
                       <ExternalLink className="mr-1 h-3 w-3" /> Explorer
                     </a>
                   </div>
+                  {wifs[r.path] && (
+                    <div className="mt-3 rounded border border-destructive/50 bg-destructive/5 p-3">
+                      <div className="font-mono text-xs uppercase tracking-widest text-destructive">
+                        Private key (WIF · compressed)
+                      </div>
+                      <div className="mt-2 break-all font-mono text-sm text-foreground">
+                        {wifs[r.path]}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="font-mono text-xs"
+                          onClick={() => copyWif(wifs[r.path])}
+                        >
+                          <Copy className="mr-1 h-3 w-3" /> Copy WIF
+                        </Button>
+                        <span className="text-xs text-muted-foreground">
+                          Anyone with this key can spend this address. Never share or paste it online.
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
