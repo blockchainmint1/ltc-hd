@@ -484,10 +484,10 @@ function WalletPage() {
 
         <div className="mt-8 rounded border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
           <p>
-            Requires desktop Chrome, Edge, Brave, or Opera over HTTPS. Install
-            the Litecoin app on your Ledger via Ledger Live and open it before
-            clicking Connect. Balances come from the public litecoinspace.org
-            API.
+            {source === "ledger"
+              ? "Ledger mode requires desktop Chrome, Edge, Brave, or Opera over HTTPS. Install the Litecoin app via Ledger Live and open it before clicking Connect."
+              : "Seed mode derives keys and signs transactions entirely in your browser. The phrase lives in memory only — it is never stored or transmitted. Use a hardware wallet for large balances."}{" "}
+            Balances come from the public litecoinspace.org API.
           </p>
         </div>
       </main>

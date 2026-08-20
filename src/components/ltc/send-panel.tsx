@@ -128,7 +128,8 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
       <p className="mt-2 text-xs text-muted-foreground">
         Spends the scanned addresses of this account ({sources.length} address
         {sources.length === 1 ? "" : "es"} · {formatLtc(available)} LTC available). Change returns
-        to a fresh address on the same account. Your Ledger signs and confirms every output.
+        to a fresh address on the same account.{" "}
+        {secret ? "Signed locally in your browser from the imported seed." : "Your Ledger signs and confirms every output."}
       </p>
 
       <div className="mt-5 grid gap-4">
@@ -197,13 +198,13 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
               </>
             ) : (
               <>
-                <Send className="mr-2 h-4 w-4" /> Review on Ledger
+                <Send className="mr-2 h-4 w-4" /> {secret ? "Sign & send" : "Review on Ledger"}
               </>
             )}
           </Button>
           {!sources.length && (
             <p className="text-xs text-muted-foreground">
-              Connect and read addresses first — the scan defines what can be spent.
+              Scan addresses first — the scan defines what can be spent.
             </p>
           )}
           {progress && <p className="font-mono text-xs text-muted-foreground">{progress}</p>}
