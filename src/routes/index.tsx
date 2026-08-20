@@ -26,13 +26,13 @@ function Home() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:px-6 sm:py-16">
         <h1 className="font-mono text-4xl font-bold tracking-tight md:text-6xl">
-          Read your Litecoin from a Ledger.
+          Your Litecoin, on your Ledger.
         </h1>
         <p className="mt-6 max-w-2xl text-muted-foreground">
           Plug in a Ledger, open the Litecoin app, and view balances for your
           native SegWit (BIP84), wrapped SegWit (BIP49), and legacy (BIP44)
-          accounts. Read-only. Your seed never leaves the device — this page
-          never asks for it.
+          accounts, then send and receive. Your seed never leaves the device
+          — or, if you import a phrase, never leaves your browser tab.
         </p>
 
         <div className="mt-12 grid gap-4 md:grid-cols-2">
@@ -47,6 +47,22 @@ function Home() {
               <p className="mt-2 text-sm text-muted-foreground">
                 WebHID over USB. Open the Litecoin app on the device, click
                 Connect, then scan any number of receive addresses.
+              </p>
+            </Card>
+          </Link>
+
+          <Link to="/wallet" search={{ source: "seed" }}>
+            <Card className="h-full cursor-pointer p-6 transition-colors hover:border-primary">
+              <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                Import
+              </div>
+              <div className="mt-3 text-xl font-semibold">
+                Import a recovery phrase
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                No Ledger handy? Load a 12–24 word BIP39 phrase. Keys are
+                derived and transactions signed in your browser; the phrase is
+                held in memory only and never stored or transmitted.
               </p>
             </Card>
           </Link>
@@ -76,9 +92,10 @@ function Home() {
             Keys stay on device
           </div>
           <p className="mt-2 text-muted-foreground">
-            This tool never stores or asks for your seed. Sending is supported:
-            transactions are built here, but every input and output is reviewed
-            and signed on the Ledger itself.
+            Full send and receive: build a transaction here and every input
+            and output is reviewed and signed on the Ledger itself. If you
+            import a recovery phrase instead, signing happens locally in your
+            browser and the phrase is never stored or transmitted.
           </p>
         </div>
 

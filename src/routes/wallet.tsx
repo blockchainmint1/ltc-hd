@@ -19,6 +19,7 @@ import {
 
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
 import { SendPanel } from "@/components/ltc/send-panel";
+import { ReceivePanel, type ReceiveAddress } from "@/components/ltc/receive-panel";
 import { SeedUnlock } from "@/components/ltc/seed-unlock";
 import { deriveSeedAddresses, type SeedSecret } from "@/lib/ltc/keys";
 
@@ -77,6 +78,21 @@ function WalletPage() {
     const prefix = `m/${purposeForType}'/2'/${accountIndex}'/`;
     return rows.filter((r) => r.path.startsWith(prefix) && (r.stats?.confirmed ?? 0) > 0);
   }, [rows, purposeForType, accountIndex]);
+  const receiveAddresses = useMemo<ReceiveAddress[]>(() => {
+    const prefix = `m/${purposeForType}'/2'/${accountIndex}'/0/`;
+    return rows
+      .filter((r) => r.path.startsWith(prefix))
+      .sort(
+        (a, b) =>
+          Number(a.path.split("/").pop()) - Number(b.path.split("/").pop()),
+      )
+      .map((r) => ({
+        address: r.address,
+        path: r.path,
+        used: (r.stats?.txCount ?? 0) > 0,
+      }));
+  }, [rows, purposeForType, accountIndex]);
+
   const spendableTotal = useMemo(
     () => spendable.reduce((s, r) => s + (r.stats?.confirmed ?? 0), 0),
     [spendable],
@@ -470,6 +486,19 @@ function WalletPage() {
             </div>
           </Card>
         )}
+
+        <ReceivePanel
+          addresses={receiveAddresses}
+          verifying={verifying}
+          onVerify={
+            usingSeed
+              ? undefined
+              : async (a) => {
+                  const idx = Number(a.path.split("/").pop());
+                  await verify({ ...a, path: a.path } as Row, idx);
+                }
+          }
+        />
 
         <SendPanel
           accountType={accountType}
