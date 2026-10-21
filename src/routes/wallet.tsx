@@ -67,9 +67,9 @@ function WalletPage() {
   const [pairing, setPairing] = useState<VaultPairing | null>(null);
   useEffect(() => setPairing(loadPairing()), []);
   const usingVault = source === "vault" && pairing !== null;
-  const needsSetup = (source === "seed" && !secret) || (source === "vault" && !pairing);
   const [secret, setSecret] = useState<SeedSecret | null>(null);
   const usingSeed = source === "seed" && secret !== null;
+  const needsSetup = (source === "seed" && !secret) || (source === "vault" && !pairing);
   const [wifs, setWifs] = useState<Record<string, string>>({});
 
   function toggleWif(path: string) {
