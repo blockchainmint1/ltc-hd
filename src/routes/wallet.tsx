@@ -196,14 +196,14 @@ function WalletPage() {
     setDeepScanning(true);
     setRows([]);
     setWifs({});
-    setDeepProgress(usingSeed ? "Deriving from seed…" : "Opening Ledger…");
+    setDeepProgress(usingSeed || usingVault ? "Deriving addresses…" : "Opening Ledger…");
     const GAP_LIMIT = 20;
     const MAX_ACCOUNTS = usingVault ? 1 : 5; // Vault exports account 0 only
     const types: LtcAccountType[] = ["bech32", "p2sh", "legacy"];
     const found: Row[] = [];
     try {
       toast.info(
-        usingSeed
+        usingSeed || usingVault
           ? "Deep scan — deriving from your seed"
           : "Deep scan — open the Litecoin app on your device",
       );
@@ -517,7 +517,7 @@ function WalletPage() {
                     {r.address}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {!usingSeed && (
+                    {source === "ledger" && (
                       <Button
                         size="sm"
                         variant="outline"
