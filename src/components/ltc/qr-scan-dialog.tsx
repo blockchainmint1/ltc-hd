@@ -44,9 +44,12 @@ export function QrScanDialog({
       if (BD) {
         try { detector = new BD({ formats: ["qr_code"] }); } catch { detector = null; }
       }
-      if (!detector) jsQR = (await import("jsqr")).default;
+      jsQR = (await import("jsqr")).default;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        });
       } catch (e) {
         setError(e instanceof Error ? e.message : "Camera unavailable");
         return;
@@ -61,6 +64,8 @@ export function QrScanDialog({
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       let last = "";
       let lastAt = 0;
+      let detectorFails = 0;
+      let frameNo = 0;
       const emit = (t: string) => {
         const now = Date.now();
         if (t === last && now - lastAt < 1500) return;
@@ -69,20 +74,29 @@ export function QrScanDialog({
       };
       const tick = async () => {
         if (cancelled) return;
+        frameNo++;
         if (video.readyState >= 2 && video.videoWidth > 0) {
-          try {
-            if (detector) {
+          let found = false;
+          if (detector && detectorFails < 5) {
+            try {
               const c = await detector.detect(video);
-              if (c[0]?.rawValue) emit(c[0].rawValue);
-            } else if (jsQR && ctx) {
-              canvas.width = video.videoWidth;
-              canvas.height = video.videoHeight;
-              ctx.drawImage(video, 0, 0);
+              if (c[0]?.rawValue) { emit(c[0].rawValue); found = true; }
+            } catch { detectorFails++; }
+          }
+          // jsQR fallback (also covers browsers whose BarcodeDetector exists but doesn't work, e.g. Brave)
+          if (!found && jsQR && ctx && (frameNo % 2 === 0 || !detector || detectorFails >= 5)) {
+            try {
+              const w = video.videoWidth, h = video.videoHeight;
+              const side = Math.min(w, h);
+              const scale = Math.min(1, 1000 / side);
+              canvas.width = Math.round(side * scale);
+              canvas.height = Math.round(side * scale);
+              ctx.drawImage(video, (w - side) / 2, (h - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
               const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
               const code = jsQR(img.data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" });
               if (code?.data) emit(code.data);
-            }
-          } catch { /* per-frame */ }
+            } catch { /* per-frame */ }
+          }
         }
         raf = requestAnimationFrame(tick);
       };
