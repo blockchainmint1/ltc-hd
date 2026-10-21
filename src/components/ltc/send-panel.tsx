@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { ExternalLink, Loader2, Send } from "lucide-react";
+import { ExternalLink, Loader2, ScanLine, Send } from "lucide-react";
 
 import type { LtcAccountType } from "@/lib/ltc/ledger-btc";
-import { formatLtc, getFeeRates, parseLtc, txUrl } from "@/lib/ltc/explorer";
+import { broadcastTx, formatLtc, getFeeRates, parseLtc, txUrl } from "@/lib/ltc/explorer";
 import { isValidLtcAddress } from "@/lib/ltc/address";
 import { sendLtc, type SendResult, type SourceAddress } from "@/lib/ltc/send";
 import { sendLtcFromSeed } from "@/lib/ltc/send-seed";
 import type { SeedSecret } from "@/lib/ltc/keys";
+import { prepareVaultSend, verifySignedTx, type PreparedVaultSend, type VaultPairing } from "@/lib/ltc/vault";
+import { PartCollector } from "@/lib/ltc/qr-parts";
+import { AnimatedQr } from "./animated-qr";
+import { QrScanDialog } from "./qr-scan-dialog";
 
 type Props = {
   accountType: LtcAccountType;
@@ -23,9 +27,11 @@ type Props = {
   disabled?: boolean;
   /** When set, sign locally from this seed instead of on a Ledger. */
   secret?: SeedSecret | null;
+  /** When set, build a PSBT for HME Vault to sign by QR. */
+  vault?: VaultPairing | null;
 };
 
-export function SendPanel({ accountType, accountIndex, sources, available, disabled, secret }: Props) {
+export function SendPanel({ accountType, accountIndex, sources, available, disabled, secret, vault }: Props) {
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [sendMax, setSendMax] = useState(false);
@@ -33,6 +39,11 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState("");
   const [result, setResult] = useState<SendResult | null>(null);
+  const [prepared, setPrepared] = useState<PreparedVaultSend | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanStatus, setScanStatus] = useState("");
+  const [broadcasting, setBroadcasting] = useState(false);
+  const collector = useRef(new PartCollector());
 
   useEffect(() => {
     let alive = true;
@@ -61,6 +72,20 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
     }
     setSending(true);
     try {
+      if (vault) {
+        const p = await prepareVaultSend({
+          pairing: vault,
+          accountType,
+          sources,
+          to: to.trim(),
+          amount: litoshis,
+          sendMax,
+          feeRate,
+          onProgress: setProgress,
+        });
+        setPrepared(p);
+        return;
+      }
       const args = {
         accountType,
         accountIndex,
@@ -88,6 +113,76 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
       setSending(false);
       setProgress("");
     }
+  }
+
+  async function onSignedScan(code: string) {
+    if (!prepared || broadcasting) return;
+    try {
+      const full = collector.current.add(code.trim());
+      if (full === null) {
+        const { have, total } = collector.current.progress;
+        setScanStatus(`Got part ${have} of ${total} — keep scanning…`);
+        return;
+      }
+      const { hex } = verifySignedTx(full, prepared);
+      setScanOpen(false);
+      setBroadcasting(true);
+      const txid = await broadcastTx(hex);
+      setResult({ txid, amount: prepared.amount, fee: prepared.fee, inputs: prepared.inputs, change: prepared.change });
+      setPrepared(null);
+      setTo("");
+      setAmount("");
+      setSendMax(false);
+      toast.success(`Sent ${formatLtc(prepared.amount)} LTC`);
+    } catch (e) {
+      collector.current = new PartCollector();
+      setScanStatus("");
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBroadcasting(false);
+    }
+  }
+
+  if (prepared) {
+    return (
+      <Card className="mt-6 border-primary/50 p-4 sm:p-6">
+        <div className="font-mono text-xs uppercase tracking-widest text-primary">Sign on HME Vault</div>
+        <ol className="mt-2 list-decimal pl-5 text-xs text-muted-foreground">
+          <li>On your Vault phone open <b>Sign</b>, choose <b>Litecoin (LTC)</b>, and scan this QR.</li>
+          <li>Check the amount and address on the Vault, then approve.</li>
+          <li>Click <b>Scan signed transaction</b> below and scan the QR the Vault shows.</li>
+        </ol>
+        <dl className="mt-4 grid gap-1 font-mono text-xs">
+          <div>Send · {formatLtc(prepared.amount)} LTC</div>
+          <div className="break-all">To · {prepared.to}</div>
+          <div className="text-muted-foreground">Fee · {formatLtc(prepared.fee)} LTC · {prepared.inputs} input{prepared.inputs === 1 ? "" : "s"}</div>
+          {prepared.change > 0 && (
+            <div className="break-all text-muted-foreground">Change · {formatLtc(prepared.change)} LTC → {prepared.changeAddress}</div>
+          )}
+        </dl>
+        <div className="mt-5">
+          <AnimatedQr text={prepared.psbtBase64} />
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button
+            className="font-mono"
+            disabled={broadcasting}
+            onClick={() => { collector.current = new PartCollector(); setScanStatus(""); setScanOpen(true); }}
+          >
+            {broadcasting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}
+            {broadcasting ? "Broadcasting…" : "Scan signed transaction"}
+          </Button>
+          <Button variant="outline" className="font-mono" onClick={() => setPrepared(null)}>Cancel</Button>
+        </div>
+        <QrScanDialog
+          open={scanOpen}
+          title="Scan signed transaction"
+          status={scanStatus || undefined}
+          onClose={() => setScanOpen(false)}
+          onScan={onSignedScan}
+        />
+      </Card>
+    );
   }
 
   if (result) {
@@ -129,7 +224,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
         Spends the scanned addresses of this account ({sources.length} address
         {sources.length === 1 ? "" : "es"} · {formatLtc(available)} LTC available). Change returns
         to a fresh address on the same account.{" "}
-        {secret ? "Signed locally in your browser from the imported seed." : "Your Ledger signs and confirms every output."}
+        {vault ? "Signed offline on your HME Vault phone by QR." : secret ? "Signed locally in your browser from the imported seed." : "Your Ledger signs and confirms every output."}
       </p>
 
       <div className="mt-5 grid gap-4">
@@ -198,7 +293,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
               </>
             ) : (
               <>
-                <Send className="mr-2 h-4 w-4" /> {secret ? "Sign & send" : "Review on Ledger"}
+                <Send className="mr-2 h-4 w-4" /> {vault ? "Create Vault QR" : secret ? "Sign & send" : "Review on Ledger"}
               </>
             )}
           </Button>

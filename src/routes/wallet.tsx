@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,11 +22,13 @@ import { SendPanel } from "@/components/ltc/send-panel";
 import { ReceivePanel, type ReceiveAddress } from "@/components/ltc/receive-panel";
 import { SeedUnlock } from "@/components/ltc/seed-unlock";
 import { deriveSeedAddresses, wifForPath, type SeedSecret } from "@/lib/ltc/keys";
+import { VaultPair } from "@/components/ltc/vault-pair";
+import { deriveVaultAddresses, loadPairing, type VaultPairing } from "@/lib/ltc/vault";
 
 
 export const Route = createFileRoute("/wallet")({
-  validateSearch: (search: Record<string, unknown>): { source?: "ledger" | "seed" } => ({
-    source: search.source === "seed" ? "seed" : search.source === "ledger" ? "ledger" : undefined,
+  validateSearch: (search: Record<string, unknown>): { source?: "ledger" | "seed" | "vault" } => ({
+    source: search.source === "seed" || search.source === "ledger" || search.source === "vault" ? search.source : undefined,
   }),
   head: () => ({
     meta: [
@@ -61,9 +63,13 @@ function WalletPage() {
   const [verifying, setVerifying] = useState<string | null>(null);
   const [deepScanning, setDeepScanning] = useState(false);
   const [deepProgress, setDeepProgress] = useState<string>("");
-  const [source, setSource] = useState<"ledger" | "seed">(initialSource ?? "ledger");
+  const [source, setSource] = useState<"ledger" | "seed" | "vault">(initialSource ?? "ledger");
+  const [pairing, setPairing] = useState<VaultPairing | null>(null);
+  useEffect(() => setPairing(loadPairing()), []);
+  const usingVault = source === "vault" && pairing !== null;
   const [secret, setSecret] = useState<SeedSecret | null>(null);
   const usingSeed = source === "seed" && secret !== null;
+  const needsSetup = (source === "seed" && !secret) || (source === "vault" && !pairing);
   const [wifs, setWifs] = useState<Record<string, string>>({});
 
   function toggleWif(path: string) {
@@ -135,13 +141,20 @@ function WalletPage() {
     setRows([]);
     setWifs({});
     try {
-      if (usingSeed) {
+      if (usingVault) {
+        if (accountIndex !== 0) {
+          setAccountIndex(0);
+          toast.info("HME Vault shares account 0 only — reading account 0");
+        }
+      } else if (usingSeed) {
         toast.info("Deriving addresses from your seed…");
       } else {
         toast.info("Requesting Ledger — open the Litecoin app on your device");
       }
       const addrs = usingSeed
         ? deriveSeedAddresses(secret!, accountType, count, accountIndex, 0)
+        : usingVault
+        ? deriveVaultAddresses(pairing!, accountType, count, 0)
         : await getLtcAddresses(accountType, count, accountIndex, 0);
       const initial: Row[] = addrs.map((a) => ({ ...a, loading: true }));
       setRows(initial);
@@ -183,14 +196,14 @@ function WalletPage() {
     setDeepScanning(true);
     setRows([]);
     setWifs({});
-    setDeepProgress(usingSeed ? "Deriving from seed…" : "Opening Ledger…");
+    setDeepProgress(usingSeed || usingVault ? "Deriving addresses…" : "Opening Ledger…");
     const GAP_LIMIT = 20;
-    const MAX_ACCOUNTS = 5; // account indices 0..4
+    const MAX_ACCOUNTS = usingVault ? 1 : 5; // Vault exports account 0 only
     const types: LtcAccountType[] = ["bech32", "p2sh", "legacy"];
     const found: Row[] = [];
     try {
       toast.info(
-        usingSeed
+        usingSeed || usingVault
           ? "Deep scan — deriving from your seed"
           : "Deep scan — open the Litecoin app on your device",
       );
@@ -230,7 +243,17 @@ function WalletPage() {
 
         setDeepProgress(`Deriving ${jobs.length} address${jobs.length === 1 ? "" : "es"}…`);
         const roundResults: Array<{ job: typeof jobs[number]; addr: LtcAddress }> = [];
-        if (usingSeed) {
+        if (usingVault) {
+          for (const job of jobs) {
+            if (!pairing!.ltc[String(job.accountType === "bech32" ? 84 : job.accountType === "p2sh" ? 49 : 44) as "84"]) {
+              const b = buckets.find((x) => x.type === job.accountType && x.chain === job.chain && x.account === 0);
+              if (b) b.done = true;
+              continue;
+            }
+            const [addr] = deriveVaultAddresses(pairing!, job.accountType, 1, job.chain, job.index);
+            roundResults.push({ job, addr });
+          }
+        } else if (usingSeed) {
           for (const job of jobs) {
             const [addr] = deriveSeedAddresses(
               secret!,
@@ -328,19 +351,23 @@ function WalletPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           {source === "ledger"
             ? "Open the Litecoin app on your device, then click Connect."
+            : source === "vault"
+            ? "Pair your offline HME Vault phone — watch balances here, sign by QR."
             : "Import a BIP39 recovery phrase — derived and signed in your browser."}
         </p>
 
         <Card className="mt-8 p-4 sm:p-6">
-          <Tabs value={source} onValueChange={(v) => setSource(v as "ledger" | "seed")}>
-            <TabsList className="grid w-full grid-cols-2">
+          <Tabs value={source} onValueChange={(v) => setSource(v as "ledger" | "seed" | "vault")}>
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="ledger">Ledger device</TabsTrigger>
               <TabsTrigger value="seed">Recovery phrase</TabsTrigger>
+              <TabsTrigger value="vault">HME Vault</TabsTrigger>
             </TabsList>
           </Tabs>
         </Card>
 
         {source === "seed" && <SeedUnlock secret={secret} onChange={(s) => { setWifs({}); setSecret(s); }} />}
+        {source === "vault" && <VaultPair pairing={pairing} onChange={(p) => { setRows([]); setPairing(p); }} />}
 
         <Card className="mt-6 p-4 sm:p-6">
           <Tabs
@@ -389,7 +416,7 @@ function WalletPage() {
             </div>
             <Button
               onClick={connect}
-              disabled={connecting || (source === "seed" && !secret)}
+              disabled={connecting || needsSetup}
               className="font-mono"
             >
               {connecting ? (
@@ -398,6 +425,10 @@ function WalletPage() {
                 </>
               ) : usingSeed ? (
                 <>Derive addresses →</>
+              ) : usingVault ? (
+                <>Read watch-only →</>
+              ) : source === "vault" ? (
+                <>Pair your Vault first</>
               ) : source === "seed" ? (
                 <>Load a seed first</>
               ) : (
@@ -409,7 +440,7 @@ function WalletPage() {
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border/60 pt-4">
             <Button
               onClick={deepScan}
-              disabled={deepScanning || connecting || (source === "seed" && !secret)}
+              disabled={deepScanning || connecting || needsSetup}
               variant="secondary"
               className="font-mono"
             >
@@ -486,7 +517,7 @@ function WalletPage() {
                     {r.address}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {!usingSeed && (
+                    {source === "ledger" && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -565,7 +596,7 @@ function WalletPage() {
           addresses={receiveAddresses}
           verifying={verifying}
           onVerify={
-            usingSeed
+            usingSeed || source === "vault"
               ? undefined
               : async (a) => {
                   const idx = Number(a.path.split("/").pop());
@@ -582,6 +613,7 @@ function WalletPage() {
           available={spendableTotal}
           disabled={connecting || deepScanning}
           secret={usingSeed ? secret : null}
+          vault={usingVault ? pairing : null}
         />
 
 
@@ -590,6 +622,8 @@ function WalletPage() {
           <p>
             {source === "ledger"
               ? "Ledger mode requires desktop Chrome, Edge, Brave, or Opera over HTTPS. Install the Litecoin app via Ledger Live and open it before clicking Connect."
+              : source === "vault"
+              ? "Vault mode is watch-only here: only public keys are stored in this browser. Transactions are built here, signed offline on your HME Vault phone, and scanned back for broadcast."
               : "Seed mode derives keys and signs transactions entirely in your browser. The phrase lives in memory only — it is never stored or transmitted. Use a hardware wallet for large balances."}{" "}
             Balances come from the public litecoinspace.org API.
           </p>
