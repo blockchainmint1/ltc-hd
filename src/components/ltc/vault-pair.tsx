@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Camera, Unlink } from "lucide-react";
 import { clearPairing, parsePairing, savePairing, type VaultPairing } from "@/lib/ltc/vault";
+import { PartCollector } from "@/lib/ltc/qr-parts";
 import { QrScanDialog } from "./qr-scan-dialog";
 
 export function VaultPair({
@@ -15,7 +16,14 @@ export function VaultPair({
   onChange: (p: VaultPairing | null) => void;
 }) {
   const [text, setText] = useState("");
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanningRaw] = useState(false);
+  const [status, setStatus] = useState<string | undefined>();
+  const collector = useRef(new PartCollector());
+  const setScanning = (v: boolean) => {
+    collector.current = new PartCollector();
+    setStatus(undefined);
+    setScanningRaw(v);
+  };
 
   function accept(raw: string) {
     try {
@@ -80,7 +88,22 @@ export function VaultPair({
         open={scanning}
         title="Scan Vault pairing QR"
         onClose={() => setScanning(false)}
-        onScan={(t) => { if (t.trim().startsWith("{")) accept(t); }}
+        status={status}
+        onScan={(t) => {
+          try {
+            const full = collector.current.add(t.trim());
+            if (full === null) {
+              const p = collector.current.progress;
+              setStatus(`Got part ${p.have} of ${p.total} — keep scanning…`);
+              return;
+            }
+            if (full.trim().startsWith("{")) accept(full);
+            else setStatus("Read a QR, but it isn't a Vault pairing code. Use “Pair with online wallet”.");
+          } catch (e) {
+            collector.current = new PartCollector();
+            setStatus(e instanceof Error ? e.message : "Couldn't read that QR");
+          }
+        }}
       />
     </Card>
   );
