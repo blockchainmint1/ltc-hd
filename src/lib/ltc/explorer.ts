@@ -74,6 +74,16 @@ export async function getUtxos(address: string): Promise<Utxo[]> {
   }));
 }
 
+/** Confirmed UTXOs only — what coin selection may spend. */
+export async function getSpendableUtxos(address: string): Promise<Utxo[]> {
+  return (await getUtxos(address)).filter((u) => u.confirmed);
+}
+
+/** True when an address has never appeared in any transaction. */
+export async function isFreshAddress(address: string): Promise<boolean> {
+  return (await getAddressStats(address)).txCount === 0;
+}
+
 export async function getTxHex(txid: string): Promise<string> {
   const r = await fetch(`${BASE}/tx/${txid}/hex`);
   if (!r.ok) throw new Error(`Explorer error ${r.status} fetching tx ${txid}`);

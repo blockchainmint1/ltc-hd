@@ -20,7 +20,7 @@ function PrivacyPage() {
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
         <h1 className="font-mono text-3xl font-bold tracking-tight md:text-5xl">Privacy</h1>
         <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          Last updated: May 23, 2026
+          Last updated: November 15, 2026
         </p>
 
         <section className="mt-10 space-y-6 text-sm leading-relaxed text-muted-foreground">
@@ -31,14 +31,26 @@ function PrivacyPage() {
 
           <div>
             <h2 className="mb-2 font-mono text-base font-semibold uppercase tracking-widest text-foreground">
-              What stays on your device
+              Recovery phrase
             </h2>
-            <ul className="list-disc space-y-1 pl-5">
-              <li>Your seed phrase or imported private key, encrypted with your password and stored in browser <span className="font-mono">localStorage</span>.</li>
-              <li>Derived public addresses and the chain you last selected.</li>
-              <li>Any custom token contracts you add.</li>
-            </ul>
-            <p className="mt-2">None of this is ever transmitted to us. We don't run a backend.</p>
+            <p>
+              If you type a recovery phrase, it is kept only in this browser tab's memory while you use it.
+              It is never saved, never sent anywhere, and is gone when you click "Forget seed", close the tab
+              or reload. Transactions are signed inside your browser. Private keys (WIF) are shown only when
+              you ask — if you copy one, it sits on your clipboard like anything else you copy.
+            </p>
+          </div>
+
+          <div>
+            <h2 className="mb-2 font-mono text-base font-semibold uppercase tracking-widest text-foreground">
+              HME Vault pairing
+            </h2>
+            <p>
+              When you pair HME Vault, this site stores your Litecoin public account keys (xpubs) and the
+              Vault fingerprint in your browser's <span className="font-mono">localStorage</span>, unencrypted.
+              They cannot spend coins, but anyone with access to this browser could use them to see all your
+              addresses and balances. Use "Unpair" to remove them.
+            </p>
           </div>
 
           <div>
@@ -46,10 +58,10 @@ function PrivacyPage() {
               What leaves your browser
             </h2>
             <p>
-              To show balances and broadcast transactions, your browser talks directly to public RPC
-              endpoints for Ethereum, BNB Smart Chain, and Base (e.g. publicnode.com, llamarpc.com,
-              cloudflare-eth.com, ankr.com, binance.org, base.org). Those providers can see your IP
-              address and the addresses you query. They cannot see your seed or private key.
+              To show balances, find coins, get fee rates and broadcast transactions, your browser talks
+              directly to the public explorer <span className="font-mono">litecoinspace.org</span>. It sees your
+              IP address and every address the app looks up, so it could link your addresses together. It
+              never sees your recovery phrase or private keys.
             </p>
           </div>
 
@@ -58,9 +70,8 @@ function PrivacyPage() {
               Ledger hardware
             </h2>
             <p>
-              When you connect a Ledger, communication happens over WebHID directly between your browser
-              and the USB device. The seed never leaves the Ledger. We only see the public account xpub
-              you explicitly approve on-device.
+              When you connect a Ledger, your browser talks directly to the USB device. Keys never leave
+              the Ledger; it shows and confirms every transaction on its own screen.
             </p>
           </div>
 
@@ -68,7 +79,7 @@ function PrivacyPage() {
             <h2 className="mb-2 font-mono text-base font-semibold uppercase tracking-widest text-foreground">
               Cookies & tracking
             </h2>
-            <p>None. No cookies, no analytics, no third-party scripts beyond the public RPC calls above.</p>
+            <p>None. No cookies, no analytics, no third-party scripts beyond the explorer calls above.</p>
           </div>
 
           <div>
@@ -76,8 +87,8 @@ function PrivacyPage() {
               Data loss
             </h2>
             <p>
-              If you clear browser storage, lose your password, or uninstall your browser without backing
-              up your seed phrase, your funds are unrecoverable. We cannot help — we have no copy of
+              This site never holds a copy of your recovery phrase. If you lose it (and your Ledger or Vault),
+              your funds are unrecoverable. We cannot help — we have no copy of
               anything.
             </p>
           </div>

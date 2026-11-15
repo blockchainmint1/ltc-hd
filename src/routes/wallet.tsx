@@ -39,7 +39,7 @@ export const Route = createFileRoute("/wallet")({
           "Connect a Ledger with the Litecoin app open. Derive receive addresses across native SegWit, wrapped SegWit, and legacy accounts, and see live balances.",
       },
       { property: "og:title", content: "Wallet — LTC Wallet" },
-      { property: "og:description", content: "Read Litecoin balances from a Ledger device." },
+      { property: "og:description", content: "Send and receive Litecoin with a Ledger, HME Vault, or a recovery phrase." },
     ],
   }),
   component: WalletPage,
@@ -324,11 +324,15 @@ function WalletPage() {
 
 
 
-  async function verify(row: Row, index: number) {
+  async function verify(row: Row, _index?: number) {
     setVerifying(row.address);
     try {
+      // Read type/account/chain/index from the row's own path (Deep Scan mixes them).
+      const m = row.path.match(/^m\/(\d+)'\/2'\/(\d+)'\/(\d+)\/(\d+)$/);
+      if (!m) throw new Error(`Unrecognised path ${row.path}`);
+      const type: LtcAccountType = m[1] === "84" ? "bech32" : m[1] === "49" ? "p2sh" : "legacy";
       toast.info("Confirm the address on your Ledger…");
-      const shown = await verifyLtcAddress(accountType, index, accountIndex, 0);
+      const shown = await verifyLtcAddress(type, Number(m[4]), Number(m[2]), Number(m[3]) as 0 | 1);
       if (shown === row.address) {
         toast.success("Address matches");
       } else {
@@ -357,7 +361,7 @@ function WalletPage() {
         </p>
 
         <Card className="mt-8 p-4 sm:p-6">
-          <Tabs value={source} onValueChange={(v) => setSource(v as "ledger" | "seed" | "vault")}>
+          <Tabs value={source} onValueChange={(v) => { setRows([]); setWifs({}); setSource(v as "ledger" | "seed" | "vault"); }}>
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="ledger">Ledger device</TabsTrigger>
               <TabsTrigger value="seed">Recovery phrase</TabsTrigger>
@@ -366,7 +370,7 @@ function WalletPage() {
           </Tabs>
         </Card>
 
-        {source === "seed" && <SeedUnlock secret={secret} onChange={(s) => { setWifs({}); setSecret(s); }} />}
+        {source === "seed" && <SeedUnlock secret={secret} onChange={(s) => { setRows([]); setWifs({}); setSecret(s); }} />}
         {source === "vault" && <VaultPair pairing={pairing} onChange={(p) => { setRows([]); setPairing(p); }} />}
 
         <Card className="mt-6 p-4 sm:p-6">

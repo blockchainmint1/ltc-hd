@@ -144,6 +144,8 @@ export type PreparedVaultSend = {
   change: number;
   changeAddress?: string;
   inputs: number;
+  /** Exact coins being spent; the signed tx must spend these and only these. */
+  outpoints: { txid: string; vout: number }[];
 };
 
 export async function prepareVaultSend(params: VaultSendParams): Promise<PreparedVaultSend> {
@@ -157,9 +159,9 @@ export async function prepareVaultSend(params: VaultSendParams): Promise<Prepare
   type In = Utxo & { path: string };
   const utxos: In[] = [];
   for (const s of sources) {
-    for (const u of await getUtxos(s.address)) utxos.push({ ...u, path: s.path });
+    for (const u of (await getUtxos(s.address)).filter((x) => x.confirmed)) utxos.push({ ...u, path: s.path });
   }
-  if (!utxos.length) throw new Error("No spendable outputs found on these addresses");
+  if (!utxos.length) throw new Error("No confirmed coins found on these addresses yet — wait for a confirmation and try again");
   utxos.sort((a, b) => b.value - a.value);
 
   const selected: In[] = [];
@@ -233,7 +235,7 @@ export async function prepareVaultSend(params: VaultSendParams): Promise<Prepare
     });
   }
 
-  return { psbtBase64: psbt.toBase64(), to, amount, fee, change, changeAddress, inputs: selected.length };
+  return { psbtBase64: psbt.toBase64(), to, amount, fee, change, changeAddress, inputs: selected.length, outpoints: selected.map((u) => ({ txid: u.txid, vout: u.vout })) };
 }
 
 function outAddress(script: Uint8Array): string | undefined {
@@ -261,5 +263,11 @@ export function verifySignedTx(text: string, prep: PreparedVaultSend): { hex: st
       throw new Error("The signed transaction doesn't match what you asked for. Nothing was broadcast.");
   }
   if (tx.ins.length !== prep.inputs) throw new Error("Signed transaction has unexpected inputs. Nothing was broadcast.");
+  const want_in = new Set(prep.outpoints.map((o) => `${o.txid}:${o.vout}`));
+  for (const i of tx.ins) {
+    const id = Array.from(i.hash).reverse().map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (!want_in.delete(`${id}:${i.index}`))
+      throw new Error("The signed transaction spends different coins than prepared. Nothing was broadcast.");
+  }
   return { hex, txid: tx.getId() };
 }

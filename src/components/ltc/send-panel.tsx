@@ -10,7 +10,7 @@ import type { LtcAccountType } from "@/lib/ltc/ledger-btc";
 import { broadcastTx, formatLtc, getFeeRates, parseLtc, txUrl } from "@/lib/ltc/explorer";
 import { isValidLtcAddress } from "@/lib/ltc/address";
 import { sendLtc, type SendResult, type SourceAddress } from "@/lib/ltc/send";
-import { sendLtcFromSeed } from "@/lib/ltc/send-seed";
+import { prepareSeedSend, broadcastSeedSend, feeLooksHigh, MAX_FEE_RATE, type PreparedSeedSend } from "@/lib/ltc/send-seed";
 import type { SeedSecret } from "@/lib/ltc/keys";
 import { prepareVaultSend, verifySignedTx, type PreparedVaultSend, type VaultPairing } from "@/lib/ltc/vault";
 import { PartCollector } from "@/lib/ltc/qr-parts";
@@ -40,6 +40,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
   const [progress, setProgress] = useState("");
   const [result, setResult] = useState<SendResult | null>(null);
   const [prepared, setPrepared] = useState<PreparedVaultSend | null>(null);
+  const [review, setReview] = useState<PreparedSeedSend | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanStatus, setScanStatus] = useState("");
   const [broadcasting, setBroadcasting] = useState(false);
@@ -70,8 +71,17 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
         return;
       }
     }
+    if (feeRate > MAX_FEE_RATE) {
+      toast.error(`Fee of ${feeRate} lit/vB is far too high — check for a typo (max ${MAX_FEE_RATE}).`);
+      return;
+    }
     setSending(true);
     try {
+      if (secret && !vault) {
+        const p = await prepareSeedSend({ accountType, accountIndex, sources, to: to.trim(), amount: litoshis, sendMax, feeRate, secret, onProgress: setProgress });
+        setReview(p);
+        return;
+      }
       if (vault) {
         const p = await prepareVaultSend({
           pairing: vault,
@@ -96,9 +106,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
         feeRate,
         onProgress: setProgress,
       };
-      const r = secret
-        ? await sendLtcFromSeed({ ...args, secret })
-        : await sendLtc(args);
+      const r = await sendLtc(args);
       setResult(r);
       setTo("");
       setAmount("");
@@ -141,6 +149,54 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
     } finally {
       setBroadcasting(false);
     }
+  }
+
+  async function confirmSeedSend() {
+    if (!review) return;
+    setBroadcasting(true);
+    try {
+      const r = await broadcastSeedSend(review);
+      setResult(r);
+      setReview(null);
+      setTo("");
+      setAmount("");
+      setSendMax(false);
+      toast.success(`Sent ${formatLtc(r.amount)} LTC`);
+    } catch (e) {
+      toast.error(`Send failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBroadcasting(false);
+    }
+  }
+
+  if (review) {
+    const high = feeLooksHigh(review.fee, review.amount);
+    return (
+      <Card className="mt-6 border-primary/50 p-4 sm:p-6">
+        <div className="font-mono text-xs uppercase tracking-widest text-primary">Review before sending</div>
+        <p className="mt-2 text-xs text-muted-foreground">Signed in your browser but not sent yet. Check every line — once sent it can't be undone.</p>
+        <dl className="mt-4 grid gap-1 font-mono text-sm">
+          <div>Send · {formatLtc(review.amount)} LTC</div>
+          <div className="break-all">To · {review.to}</div>
+          <div className={high ? "text-destructive" : "text-muted-foreground"}>
+            Fee · {formatLtc(review.fee)} LTC{review.amount > 0 ? ` (${((review.fee / review.amount) * 100).toFixed(2)}% of amount)` : ""} · {review.inputs} input{review.inputs === 1 ? "" : "s"}
+          </div>
+          {review.change > 0 && (
+            <div className="break-all text-muted-foreground">Change · {formatLtc(review.change)} LTC → {review.changeAddress}</div>
+          )}
+        </dl>
+        {high && (
+          <p className="mt-3 font-mono text-xs text-destructive">Warning: this fee is unusually large compared to the amount. Double-check the fee rate.</p>
+        )}
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button className="font-mono" disabled={broadcasting} onClick={confirmSeedSend}>
+            {broadcasting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+            {broadcasting ? "Sending…" : "Confirm & send"}
+          </Button>
+          <Button variant="outline" className="font-mono" disabled={broadcasting} onClick={() => setReview(null)}>Cancel</Button>
+        </div>
+      </Card>
+    );
   }
 
   if (prepared) {
@@ -274,6 +330,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
               id="fee"
               type="number"
               min={1}
+              max={MAX_FEE_RATE}
               value={feeRate}
               onChange={(e) => setFeeRate(Math.max(1, Number(e.target.value) || 1))}
               className="mt-2 font-mono"
@@ -293,7 +350,7 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
               </>
             ) : (
               <>
-                <Send className="mr-2 h-4 w-4" /> {vault ? "Create Vault QR" : secret ? "Sign & send" : "Review on Ledger"}
+                <Send className="mr-2 h-4 w-4" /> {vault ? "Create Vault QR" : secret ? "Review send" : "Review on Ledger"}
               </>
             )}
           </Button>
