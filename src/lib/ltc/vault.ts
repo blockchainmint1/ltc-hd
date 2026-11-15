@@ -123,7 +123,7 @@ function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
-export const VAULT_DUST = 1000;
+export const VAULT_DUST = 5460;
 
 export type VaultSendParams = {
   pairing: VaultPairing;

@@ -10,7 +10,8 @@ import { addressToScript, serializeOutputs, estimateVsize } from "./address";
 import { broadcastTx, getTxHex, getSpendableUtxos, isFreshAddress } from "./explorer";
 import type { Utxo } from "./explorer";
 
-export const DUST = 1000; // litoshis; below this a change output is dropped
+export const DUST = 5460;
+export const MIN_SEND = 10000; // 0.0001 LTC; smaller sends risk being rejected by the network // litoshis; below this a change output is dropped
 
 export type SourceAddress = { address: string; path: string };
 
