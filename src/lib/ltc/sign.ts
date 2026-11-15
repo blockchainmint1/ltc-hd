@@ -125,7 +125,10 @@ export function buildSignedTx(
     }
     const hashPrevouts = hash256(prevW.out());
     const hashSequence = hash256(seqW.out());
-    const hashOutputs = hash256(outputsBytes);
+    // BIP143: hashOutputs covers the outputs WITHOUT the leading count.
+    const ow = new Writer();
+    for (const o of outputs) ow.u64(o.value).varBytes(addressToScript(o.address));
+    const hashOutputs = hash256(ow.out());
 
     inputs.forEach((inp) => {
       const scriptCode = p2pkhScriptCode(inp.publicKey);

@@ -7,7 +7,8 @@ import {
   type LtcAccountType,
 } from "./ledger-btc";
 import { addressToScript, serializeOutputs, estimateVsize } from "./address";
-import { broadcastTx, getTxHex, getUtxos, type Utxo } from "./explorer";
+import { broadcastTx, getTxHex, getSpendableUtxos, isFreshAddress } from "./explorer";
+import type { Utxo } from "./explorer";
 
 export const DUST = 1000; // litoshis; below this a change output is dropped
 
@@ -49,10 +50,10 @@ export async function sendLtc(params: SendParams): Promise<SendResult> {
   log("Fetching unspent outputs…");
   const utxos: SelectedInput[] = [];
   for (const s of sources) {
-    const us = await getUtxos(s.address);
+    const us = await getSpendableUtxos(s.address);
     for (const u of us) utxos.push({ ...u, path: s.path, address: s.address });
   }
-  if (!utxos.length) throw new Error("No spendable outputs found on these addresses");
+  if (!utxos.length) throw new Error("No confirmed coins found on these addresses yet — wait for a confirmation and try again");
   utxos.sort((a, b) => b.value - a.value);
 
   // 2. Coin selection.
@@ -105,10 +106,9 @@ export async function sendLtc(params: SendParams): Promise<SendResult> {
       for (let i = 0; i < 20; i++) {
         const p = `${purpose}'/2'/${accountIndex}'/1/${i}`;
         const r = await btc.getWalletPublicKey(p, { verify: false, format });
-        const used = await getUtxos(r.bitcoinAddress).catch(() => [] as Utxo[]);
-        // Prefer an address with no current UTXOs; first candidate is fine
-        // as a fallback if everything looks used.
-        if (used.length === 0) {
+        const fresh = await isFreshAddress(r.bitcoinAddress).catch(() => false);
+        // Prefer a never-used address; first candidate is the fallback.
+        if (fresh) {
           changePath = p;
           changeAddress = r.bitcoinAddress;
           break;

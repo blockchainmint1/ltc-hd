@@ -26,6 +26,7 @@ export function addressToScript(addr: string): Uint8Array {
   if (!a) throw new Error("Address is empty");
 
   if (a.toLowerCase().startsWith(`${HRP}1`)) {
+    if (a !== a.toLowerCase() && a !== a.toUpperCase()) throw new Error("Mixed-case address");
     const dec = bech32.decode(a.toLowerCase() as `${string}1${string}`);
     if (dec.prefix !== HRP) throw new Error("Not a Litecoin address");
     const witnessVersion = dec.words[0];
@@ -42,7 +43,10 @@ export function addressToScript(addr: string): Uint8Array {
     // OP_DUP OP_HASH160 <20> OP_EQUALVERIFY OP_CHECKSIG
     return Uint8Array.from([0x76, 0xa9, 0x14, ...hash, 0x88, 0xac]);
   }
-  if (version === P2SH_VERSION || version === P2SH_VERSION_LEGACY) {
+  if (version === P2SH_VERSION_LEGACY) {
+    throw new Error("3… addresses look like Bitcoin. Ask for an M… Litecoin address instead");
+  }
+  if (version === P2SH_VERSION) {
     // OP_HASH160 <20> OP_EQUAL
     return Uint8Array.from([0xa9, 0x14, ...hash, 0x87]);
   }
