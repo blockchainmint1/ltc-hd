@@ -39,7 +39,7 @@ export const Route = createFileRoute("/wallet")({
           "Connect a Ledger with the Litecoin app open. Derive receive addresses across native SegWit, wrapped SegWit, and legacy accounts, and see live balances.",
       },
       { property: "og:title", content: "Wallet — LTC Wallet" },
-      { property: "og:description", content: "Read Litecoin balances from a Ledger device." },
+      { property: "og:description", content: "Send and receive Litecoin with a Ledger, HME Vault, or a recovery phrase." },
     ],
   }),
   component: WalletPage,
