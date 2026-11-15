@@ -154,6 +154,7 @@ export async function prepareVaultSend(params: VaultSendParams): Promise<Prepare
   if (!sources.length) throw new Error("No source addresses — scan first");
   if (!isValidLtcAddress(to)) throw new Error("Not a valid Litecoin address");
   if (!sendMax && params.amount <= 0) throw new Error("Enter an amount to send");
+  if (!sendMax && params.amount < 10000) throw new Error("Minimum send is 0.0001 LTC — smaller amounts get rejected by the network");
 
   log("Fetching unspent outputs…");
   type In = Utxo & { path: string };
