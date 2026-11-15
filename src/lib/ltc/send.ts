@@ -10,7 +10,8 @@ import { addressToScript, serializeOutputs, estimateVsize } from "./address";
 import { broadcastTx, getTxHex, getSpendableUtxos, isFreshAddress } from "./explorer";
 import type { Utxo } from "./explorer";
 
-export const DUST = 1000; // litoshis; below this a change output is dropped
+export const DUST = 5460;
+export const MIN_SEND = 10000; // 0.0001 LTC; smaller sends risk being rejected by the network // litoshis; below this a change output is dropped
 
 export type SourceAddress = { address: string; path: string };
 
@@ -44,6 +45,7 @@ export async function sendLtc(params: SendParams): Promise<SendResult> {
   if (!sources.length) throw new Error("No source addresses — scan first");
   addressToScript(to); // validates, throws on bad address
   if (!sendMax && params.amount <= 0) throw new Error("Enter an amount to send");
+  if (!sendMax && params.amount < 10000) throw new Error("Minimum send is 0.0001 LTC — smaller amounts get rejected by the network");
   if (feeRate <= 0) throw new Error("Fee rate must be greater than zero");
 
   // 1. Gather spendable UTXOs across the source addresses.

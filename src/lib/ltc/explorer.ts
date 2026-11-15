@@ -2,6 +2,21 @@
 // mempool.space fork), which supports CORS from the browser.
 const BASE = "https://litecoinspace.org/api";
 
+// GET with retry: the explorer rate-limits (429) during Deep Scan. Retrying
+// instead of skipping keeps totals from silently coming out too low.
+async function fetchRetry(url: string, tries = 5): Promise<Response> {
+  let wait = 800;
+  for (let i = 0; ; i++) {
+    const r = await fetch(url);
+    if ((r.status === 429 || r.status >= 500) && i < tries - 1) {
+      await new Promise((res) => setTimeout(res, wait));
+      wait *= 2;
+      continue;
+    }
+    return r;
+  }
+}
+
 export type AddrStats = {
   address: string;
   confirmed: number; // litoshis (1 LTC = 1e8)
@@ -21,7 +36,7 @@ type AddrResponse = {
 };
 
 export async function getAddressStats(address: string): Promise<AddrStats> {
-  const r = await fetch(`${BASE}/address/${encodeURIComponent(address)}`);
+  const r = await fetchRetry(`${BASE}/address/${encodeURIComponent(address)}`);
   if (!r.ok) throw new Error(`Explorer error ${r.status}`);
   const j = (await r.json()) as AddrResponse;
   const confirmed = j.chain_stats.funded_txo_sum - j.chain_stats.spent_txo_sum;
@@ -58,7 +73,7 @@ export type Utxo = {
 };
 
 export async function getUtxos(address: string): Promise<Utxo[]> {
-  const r = await fetch(`${BASE}/address/${encodeURIComponent(address)}/utxo`);
+  const r = await fetchRetry(`${BASE}/address/${encodeURIComponent(address)}/utxo`);
   if (!r.ok) throw new Error(`Explorer error ${r.status}`);
   const j = (await r.json()) as Array<{
     txid: string;
@@ -85,7 +100,7 @@ export async function isFreshAddress(address: string): Promise<boolean> {
 }
 
 export async function getTxHex(txid: string): Promise<string> {
-  const r = await fetch(`${BASE}/tx/${txid}/hex`);
+  const r = await fetchRetry(`${BASE}/tx/${txid}/hex`);
   if (!r.ok) throw new Error(`Explorer error ${r.status} fetching tx ${txid}`);
   return (await r.text()).trim();
 }
@@ -99,7 +114,7 @@ export type FeeRates = {
 };
 
 export async function getFeeRates(): Promise<FeeRates> {
-  const r = await fetch(`${BASE}/v1/fees/recommended`);
+  const r = await fetchRetry(`${BASE}/v1/fees/recommended`);
   if (!r.ok) throw new Error(`Explorer error ${r.status}`);
   return (await r.json()) as FeeRates;
 }

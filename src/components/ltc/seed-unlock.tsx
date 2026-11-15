@@ -80,16 +80,30 @@ export function SeedUnlock({ secret, onChange }: Props) {
           Recovery phrase
         </Label>
         <div className="relative mt-2">
-          <Textarea
-            id="seed"
-            rows={3}
-            spellCheck={false}
-            autoComplete="off"
-            value={phrase}
-            onChange={(e) => setPhrase(e.target.value)}
-            placeholder="word1 word2 word3 …"
-            className={`font-mono text-sm ${reveal ? "" : "[-webkit-text-security:disc]"}`}
-          />
+          {reveal ? (
+            <Textarea
+              id="seed"
+              rows={3}
+              spellCheck={false}
+              autoComplete="off"
+              value={phrase}
+              onChange={(e) => setPhrase(e.target.value)}
+              placeholder="word1 word2 word3 …"
+              className="font-mono text-sm pr-10"
+            />
+          ) : (
+            // Real password field so every browser (incl. Firefox) masks the words.
+            <Input
+              id="seed"
+              type="password"
+              spellCheck={false}
+              autoComplete="off"
+              value={phrase}
+              onChange={(e) => setPhrase(e.target.value)}
+              placeholder="word1 word2 word3 …"
+              className="font-mono text-sm pr-10"
+            />
+          )}
           <button
             type="button"
             onClick={() => setReveal((v) => !v)}
