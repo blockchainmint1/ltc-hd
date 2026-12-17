@@ -11,6 +11,7 @@ import { broadcastTx, formatLtc, getFeeRates, parseLtc, txUrl } from "@/lib/ltc/
 import { isValidLtcAddress } from "@/lib/ltc/address";
 import { sendLtc, type SendResult, type SourceAddress } from "@/lib/ltc/send";
 import { prepareSeedSend, broadcastSeedSend, feeLooksHigh, MAX_FEE_RATE, type PreparedSeedSend } from "@/lib/ltc/send-seed";
+import type { PrivateKeySecret } from "@/lib/ltc/private-key";
 import type { SeedSecret } from "@/lib/ltc/keys";
 import { prepareVaultSend, verifySignedTx, type PreparedVaultSend, type VaultPairing } from "@/lib/ltc/vault";
 import { PartCollector } from "@/lib/ltc/qr-parts";
@@ -26,7 +27,7 @@ type Props = {
   available: number;
   disabled?: boolean;
   /** When set, sign locally from this seed instead of on a Ledger. */
-  secret?: SeedSecret | null;
+  secret?: SeedSecret | PrivateKeySecret | null;
   /** When set, build a PSBT for HME Vault to sign by QR. */
   vault?: VaultPairing | null;
 };
@@ -279,8 +280,8 @@ export function SendPanel({ accountType, accountIndex, sources, available, disab
       <p className="mt-2 text-xs text-muted-foreground">
         Spends the scanned addresses of this account ({sources.length} address
         {sources.length === 1 ? "" : "es"} · {formatLtc(available)} LTC available). Change returns
-        to a fresh address on the same account.{" "}
-        {vault ? "Signed offline on your HME Vault phone by QR." : secret ? "Signed locally in your browser from the imported seed." : "Your Ledger signs and confirms every output."}
+        {secret && "privateKey" in secret ? "to the same imported-key address (a single key cannot create fresh change addresses)." : "to a fresh address on the same account."}{" "}
+        {vault ? "Signed offline on your HME Vault phone by QR." : secret ? "Signed locally in your browser from the imported key or phrase." : "Your Ledger signs and confirms every output."}
       </p>
 
       <div className="mt-5 grid gap-4">

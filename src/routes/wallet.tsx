@@ -20,6 +20,8 @@ import {
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
 import { SendPanel } from "@/components/ltc/send-panel";
 import { ReceivePanel, type ReceiveAddress } from "@/components/ltc/receive-panel";
+import { PrivateKeyUnlock } from "@/components/ltc/private-key-unlock";
+import { privateKeyAddress, type PrivateKeySecret } from "@/lib/ltc/private-key";
 import { SeedUnlock } from "@/components/ltc/seed-unlock";
 import { deriveSeedAddresses, wifForPath, type SeedSecret } from "@/lib/ltc/keys";
 import { VaultPair } from "@/components/ltc/vault-pair";
@@ -27,8 +29,8 @@ import { deriveVaultAddresses, loadPairing, type VaultPairing } from "@/lib/ltc/
 
 
 export const Route = createFileRoute("/wallet")({
-  validateSearch: (search: Record<string, unknown>): { source?: "ledger" | "seed" | "vault" } => ({
-    source: search.source === "seed" || search.source === "ledger" || search.source === "vault" ? search.source : undefined,
+  validateSearch: (search: Record<string, unknown>): { source?: "ledger" | "seed" | "vault" | "key" } => ({
+    source: search.source === "seed" || search.source === "ledger" || search.source === "vault" || search.source === "key" ? search.source : undefined,
   }),
   head: () => ({
     meta: [
@@ -36,10 +38,12 @@ export const Route = createFileRoute("/wallet")({
       {
         name: "description",
         content:
-          "Connect a Ledger with the Litecoin app open. Derive receive addresses across native SegWit, wrapped SegWit, and legacy accounts, and see live balances.",
+          "Connect a Ledger with the Litecoin app open. Derive receive addresses across native SegWit, wrapped SegWit, and legacy accounts, and see live balances. Import a Litecoin private key for single-address receiving and local signing.",
       },
       { property: "og:title", content: "Wallet — LTC Wallet" },
-      { property: "og:description", content: "Send and receive Litecoin with a Ledger, HME Vault, or a recovery phrase." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { property: "og:description", content: "Send and receive Litecoin with a Ledger, HME Vault, a recovery phrase, or a private key." },
     ],
   }),
   component: WalletPage,
@@ -63,13 +67,16 @@ function WalletPage() {
   const [verifying, setVerifying] = useState<string | null>(null);
   const [deepScanning, setDeepScanning] = useState(false);
   const [deepProgress, setDeepProgress] = useState<string>("");
-  const [source, setSource] = useState<"ledger" | "seed" | "vault">(initialSource ?? "ledger");
+  const [source, setSource] = useState<"ledger" | "seed" | "vault" | "key">(initialSource ?? "ledger");
   const [pairing, setPairing] = useState<VaultPairing | null>(null);
   useEffect(() => setPairing(loadPairing()), []);
   const usingVault = source === "vault" && pairing !== null;
   const [secret, setSecret] = useState<SeedSecret | null>(null);
+  const [keySecret, setKeySecret] = useState<PrivateKeySecret | null>(null);
+  useEffect(() => () => { keySecret?.privateKey.fill(0); }, [keySecret]);
+  const usingKey = source === "key" && keySecret !== null;
   const usingSeed = source === "seed" && secret !== null;
-  const needsSetup = (source === "seed" && !secret) || (source === "vault" && !pairing);
+  const needsSetup = (source === "seed" && !secret) || (source === "vault" && !pairing) || (source === "key" && !keySecret);
   const [wifs, setWifs] = useState<Record<string, string>>({});
 
   function toggleWif(path: string) {
@@ -113,12 +120,12 @@ function WalletPage() {
   const purposeForType = accountType === "bech32" ? 84 : accountType === "p2sh" ? 49 : 44;
   const spendable = useMemo(() => {
     const prefix = `m/${purposeForType}'/2'/${accountIndex}'/`;
-    return rows.filter((r) => r.path.startsWith(prefix) && (r.stats?.confirmed ?? 0) > 0);
-  }, [rows, purposeForType, accountIndex]);
+    return rows.filter((r) => (usingKey ? r.path === `private-key/${accountType}` : r.path.startsWith(prefix)) && (r.stats?.confirmed ?? 0) > 0);
+  }, [rows, purposeForType, accountIndex, usingKey, accountType]);
   const receiveAddresses = useMemo<ReceiveAddress[]>(() => {
     const prefix = `m/${purposeForType}'/2'/${accountIndex}'/0/`;
     return rows
-      .filter((r) => r.path.startsWith(prefix))
+      .filter((r) => usingKey ? r.path === `private-key/${accountType}` : r.path.startsWith(prefix))
       .sort(
         (a, b) =>
           Number(a.path.split("/").pop()) - Number(b.path.split("/").pop()),
@@ -128,7 +135,7 @@ function WalletPage() {
         path: r.path,
         used: (r.stats?.txCount ?? 0) > 0,
       }));
-  }, [rows, purposeForType, accountIndex]);
+  }, [rows, purposeForType, accountIndex, usingKey, accountType]);
 
   const spendableTotal = useMemo(
     () => spendable.reduce((s, r) => s + (r.stats?.confirmed ?? 0), 0),
@@ -141,7 +148,9 @@ function WalletPage() {
     setRows([]);
     setWifs({});
     try {
-      if (usingVault) {
+      if (usingKey) {
+        toast.info("Reading your imported-key address…");
+      } else if (usingVault) {
         if (accountIndex !== 0) {
           setAccountIndex(0);
           toast.info("HME Vault shares account 0 only — reading account 0");
@@ -151,7 +160,9 @@ function WalletPage() {
       } else {
         toast.info("Requesting Ledger — open the Litecoin app on your device");
       }
-      const addrs = usingSeed
+      const addrs = usingKey
+        ? [privateKeyAddress(keySecret!, accountType)]
+        : usingSeed
         ? deriveSeedAddresses(secret!, accountType, count, accountIndex, 0)
         : usingVault
         ? deriveVaultAddresses(pairing!, accountType, count, 0)
@@ -193,6 +204,7 @@ function WalletPage() {
   }
 
   async function deepScan() {
+    if (source === "key") return;
     setDeepScanning(true);
     setRows([]);
     setWifs({});
@@ -357,31 +369,35 @@ function WalletPage() {
             ? "Open the Litecoin app on your device, then click Connect."
             : source === "vault"
             ? "Pair your offline HME Vault phone — watch balances here, sign by QR."
+            : source === "key"
+            ? "Import a Litecoin private key — read its address and sign in this browser."
             : "Import a BIP39 recovery phrase — derived and signed in your browser."}
         </p>
 
         <Card className="mt-8 p-4 sm:p-6">
-          <Tabs value={source} onValueChange={(v) => { setRows([]); setWifs({}); setSource(v as "ledger" | "seed" | "vault"); }}>
-            <TabsList className="grid w-full grid-cols-3">
+          <Tabs value={source} onValueChange={(v) => { if (connecting || deepScanning) return; setRows([]); setWifs({}); setKeySecret(null); setSource(v as "ledger" | "seed" | "vault" | "key"); }}>
+            <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
               <TabsTrigger value="ledger">Ledger device</TabsTrigger>
               <TabsTrigger value="seed">Recovery phrase</TabsTrigger>
               <TabsTrigger value="vault">HME Vault</TabsTrigger>
+              <TabsTrigger value="key">Private key</TabsTrigger>
             </TabsList>
           </Tabs>
         </Card>
 
+        {source === "key" && <PrivateKeyUnlock disabled={connecting || deepScanning} secret={keySecret} onChange={(s) => { setRows([]); setWifs({}); setKeySecret(s); setAccountIndex(0); if (s && !s.compressed) setAccountType("legacy"); }} />}
         {source === "seed" && <SeedUnlock secret={secret} onChange={(s) => { setRows([]); setWifs({}); setSecret(s); }} />}
         {source === "vault" && <VaultPair pairing={pairing} onChange={(p) => { setRows([]); setPairing(p); }} />}
 
         <Card className="mt-6 p-4 sm:p-6">
           <Tabs
             value={accountType}
-            onValueChange={(v) => setAccountType(v as LtcAccountType)}
+            onValueChange={(v) => { if (connecting || deepScanning) return; if (source === "key") setRows([]); setAccountType(v as LtcAccountType); }}
           >
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="bech32">Native SegWit</TabsTrigger>
-              <TabsTrigger value="p2sh">Wrapped SegWit</TabsTrigger>
-              <TabsTrigger value="legacy">Legacy</TabsTrigger>
+              <TabsTrigger className="px-1 text-[10px] sm:text-sm" value="bech32" disabled={usingKey && !keySecret?.compressed}>Native SegWit</TabsTrigger>
+              <TabsTrigger className="px-1 text-[10px] sm:text-sm" value="p2sh" disabled={usingKey && !keySecret?.compressed}>Wrapped SegWit</TabsTrigger>
+              <TabsTrigger className="px-1 text-[10px] sm:text-sm" value="legacy">Legacy</TabsTrigger>
             </TabsList>
           </Tabs>
           <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
@@ -395,9 +411,10 @@ function WalletPage() {
               </Label>
               <Input
                 id="acct"
+                disabled={source === "key"}
                 type="number"
                 min={0}
-                value={accountIndex}
+                value={source === "key" ? 0 : accountIndex}
                 onChange={(e) => setAccountIndex(Math.max(0, Number(e.target.value) || 0))}
                 className="mt-2 font-mono"
               />
@@ -408,10 +425,11 @@ function WalletPage() {
               </Label>
               <Input
                 id="cnt"
+                disabled={source === "key"}
                 type="number"
                 min={1}
                 max={50}
-                value={count}
+                value={source === "key" ? 1 : count}
                 onChange={(e) =>
                   setCount(Math.min(50, Math.max(1, Number(e.target.value) || 1)))
                 }
@@ -427,6 +445,10 @@ function WalletPage() {
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Reading…
                 </>
+              ) : usingKey ? (
+                <>Read private-key address →</>
+              ) : source === "key" ? (
+                <>Load a private key first</>
               ) : usingSeed ? (
                 <>Derive addresses →</>
               ) : usingVault ? (
@@ -444,7 +466,7 @@ function WalletPage() {
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border/60 pt-4">
             <Button
               onClick={deepScan}
-              disabled={deepScanning || connecting || needsSetup}
+              disabled={deepScanning || connecting || needsSetup || source === "key"}
               variant="secondary"
               className="font-mono"
             >
@@ -600,7 +622,7 @@ function WalletPage() {
           addresses={receiveAddresses}
           verifying={verifying}
           onVerify={
-            usingSeed || source === "vault"
+            usingSeed || usingKey || source === "vault"
               ? undefined
               : async (a) => {
                   const idx = Number(a.path.split("/").pop());
@@ -611,12 +633,13 @@ function WalletPage() {
         />
 
         <SendPanel
+          key={`${source}-${accountType}-${accountIndex}-${keySecret ? privateKeyAddress(keySecret, keySecret.compressed ? accountType : "legacy").address : "none"}`}
           accountType={accountType}
           accountIndex={accountIndex}
           sources={spendable.map((r) => ({ address: r.address, path: r.path }))}
           available={spendableTotal}
           disabled={connecting || deepScanning}
-          secret={usingSeed ? secret : null}
+          secret={usingKey ? keySecret : usingSeed ? secret : null}
           vault={usingVault ? pairing : null}
         />
 
@@ -628,6 +651,8 @@ function WalletPage() {
               ? "Ledger mode requires desktop Chrome, Edge, Brave, or Opera over HTTPS. Install the Litecoin app via Ledger Live and open it before clicking Connect."
               : source === "vault"
               ? "Vault mode is watch-only here: only public keys are stored in this browser. Transactions are built here, signed offline on your HME Vault phone, and scanned back for broadcast."
+              : source === "key"
+              ? "Private-key mode signs in your browser. The key stays in tab memory only. Read each address type separately to find your coins; uncompressed keys are Legacy only. Change returns to the same address. Forgetting the key does not erase your backup."
               : "Seed mode derives keys and signs transactions entirely in your browser. The phrase lives in memory only — it is never stored or transmitted. Use a hardware wallet for large balances."}{" "}
             Balances come from the public litecoinspace.org API.
           </p>

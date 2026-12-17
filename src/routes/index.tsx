@@ -4,17 +4,19 @@ import { Card } from "@/components/ui/card";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Litecoin Wallet — Ledger or recovery phrase" },
+      { title: "Litecoin Wallet — Ledger, phrase or private key" },
       {
         name: "description",
         content:
-          "Send and receive Litecoin with a Ledger, or import a BIP39 recovery phrase. Balances across native SegWit, wrapped SegWit, and legacy accounts.",
+          "Send and receive Litecoin with a Ledger, or import a recovery phrase or Litecoin private key. Balances across native SegWit, wrapped SegWit, and legacy accounts.",
       },
-      { property: "og:title", content: "Litecoin Wallet — Ledger or recovery phrase" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { property: "og:title", content: "Litecoin Wallet — Ledger, phrase or private key" },
       {
         property: "og:description",
         content:
-          "Send and receive Litecoin with a Ledger, or import a BIP39 recovery phrase. Balances across native SegWit, wrapped SegWit, and legacy accounts.",
+          "Send and receive Litecoin with a Ledger, or import a recovery phrase or Litecoin private key. Balances across native SegWit, wrapped SegWit, and legacy accounts.",
       },
     ],
   }),
@@ -64,6 +66,14 @@ function Home() {
                 derived and transactions signed in your browser; the phrase is
                 held in memory only and never stored or transmitted.
               </p>
+            </Card>
+          </Link>
+
+          <Link to="/wallet" search={{ source: "key" }}>
+            <Card className="h-full cursor-pointer p-6 transition-colors hover:border-primary">
+              <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Import</div>
+              <div className="mt-3 text-xl font-semibold">Import a private key</div>
+              <p className="mt-2 text-sm text-muted-foreground">Load a Litecoin WIF or hexadecimal key to receive and send from its address. The key stays in this tab’s memory only.</p>
             </Card>
           </Link>
 

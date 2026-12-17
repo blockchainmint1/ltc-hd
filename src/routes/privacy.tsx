@@ -6,6 +6,8 @@ export const Route = createFileRoute("/privacy")({
     meta: [
       { title: "Privacy — LTC Wallet" },
       { name: "description", content: "How LTC Wallet handles your data. Self-custody, browser-only, no accounts, no tracking." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Privacy — LTC Wallet" },
       { property: "og:description", content: "Self-custody, browser-only, no accounts, no tracking." },
     ],
@@ -20,7 +22,7 @@ function PrivacyPage() {
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
         <h1 className="font-mono text-3xl font-bold tracking-tight md:text-5xl">Privacy</h1>
         <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          Last updated: November 15, 2026
+          Last updated: December 17, 2026
         </p>
 
         <section className="mt-10 space-y-6 text-sm leading-relaxed text-muted-foreground">
@@ -28,6 +30,11 @@ function PrivacyPage() {
             LTC Wallet is a self-custody wallet that runs entirely in your browser. There is no account to
             sign up for, no server that knows who you are, and no analytics or tracking pixels on this site.
           </p>
+
+          <div>
+            <h2 className="mb-2 font-mono text-base font-semibold uppercase tracking-widest text-foreground">Imported private keys</h2>
+            <p>A private key imported as WIF or hexadecimal text stays in this tab’s memory only, never in browser storage or a network request. Transactions are signed locally. Use "Forget private key" to clear it, or reload or close the tab. Keep your own backup: this site cannot recover a lost key. A single key reuses its address for change.</p>
+          </div>
 
           <div>
             <h2 className="mb-2 font-mono text-base font-semibold uppercase tracking-widest text-foreground">

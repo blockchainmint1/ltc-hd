@@ -3,12 +3,14 @@ import { addressToScript, estimateVsize } from "./address";
 import { Transaction } from "bitcoinjs-lib";
 import { broadcastTx, getSpendableUtxos, getTxHex, isFreshAddress, type Utxo } from "./explorer";
 import { masterKey, addressFromPubkey, type SeedSecret } from "./keys";
+import { privateKeyAddress, type PrivateKeySecret } from "./private-key";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { buildSignedTx, type SignInput, type SignOutput } from "./sign";
 import type { LtcAccountType } from "./ledger-btc";
 import { DUST, type SendParams, type SendResult } from "./send";
 
 export type SeedSendParams = Omit<SendParams, "onProgress"> & {
-  secret: SeedSecret;
+  secret: SeedSecret | PrivateKeySecret;
   onProgress?: (msg: string) => void;
 };
 
@@ -30,10 +32,14 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
   const log = params.onProgress ?? (() => {});
 
   if (!sources.length) throw new Error("No source addresses — derive addresses first");
+  const singleKey = "privateKey" in secret ? secret : null;
+  const singleAddress = singleKey ? privateKeyAddress(singleKey, accountType) : null;
+  if (singleAddress && sources.some((s) => s.address !== singleAddress.address || s.path !== singleAddress.path))
+    throw new Error("Source address does not match the imported private key");
   addressToScript(to);
   if (!sendMax && params.amount <= 0) throw new Error("Enter an amount to send");
   if (!sendMax && params.amount < 10000) throw new Error("Minimum send is 0.0001 LTC — smaller amounts get rejected by the network");
-  if (feeRate <= 0) throw new Error("Fee rate must be greater than zero");
+  if (!Number.isFinite(feeRate) || feeRate > MAX_FEE_RATE || feeRate <= 0) throw new Error("Fee rate must be greater than zero");
 
   log("Fetching unspent outputs…");
   const utxos: Selected[] = [];
@@ -55,14 +61,14 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
       selected.push(u);
       total += u.value;
     }
-    fee = Math.ceil(estimateVsize(selected.length, 1, accountType) * feeRate);
+    fee = Math.ceil((estimateVsize(selected.length, 1, accountType) + (singleKey && !singleKey.compressed ? 32 * selected.length : 0)) * feeRate);
     amount = total - fee;
     if (amount <= DUST) throw new Error("Balance too small to cover the network fee");
   } else {
     for (const u of utxos) {
       selected.push(u);
       total += u.value;
-      fee = Math.ceil(estimateVsize(selected.length, 2, accountType) * feeRate);
+      fee = Math.ceil((estimateVsize(selected.length, 2, accountType) + (singleKey && !singleKey.compressed ? 32 * selected.length : 0)) * feeRate);
       if (total >= amount + fee) break;
     }
     if (total < amount + fee) {
@@ -77,11 +83,12 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
     }
   }
 
-  const root = masterKey(secret);
+  const root = "privateKey" in secret ? null : masterKey(secret);
 
   // Change address: first chain-1 address with no current UTXOs.
   let changeAddress: string | undefined;
-  if (change > 0) {
+  if (change > 0 && singleAddress) changeAddress = singleAddress.address;
+  if (change > 0 && root) {
     log("Deriving a change address…");
     const purpose = accountType === "bech32" ? 84 : accountType === "p2sh" ? 49 : 44;
     for (let i = 0; i < 20; i++) {
@@ -115,7 +122,12 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
 
   log("Signing…");
   const inputs: SignInput[] = selected.map((u) => {
-    const node = root.derive(u.path);
+    if (singleKey) return {
+      txid: u.txid, vout: u.vout, value: u.value,
+      publicKey: secp256k1.getPublicKey(singleKey.privateKey, singleKey.compressed),
+      privateKey: singleKey.privateKey.slice(),
+    };
+    const node = root!.derive(u.path);
     if (!node.privateKey || !node.publicKey) throw new Error(`Cannot derive key for ${u.path}`);
     return {
       txid: u.txid,
@@ -129,9 +141,12 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
   const outs: SignOutput[] = [{ address: to, value: amount }];
   if (change > 0 && changeAddress) outs.push({ address: changeAddress, value: change });
 
-  const rawTx = buildSignedTx(accountType, inputs, outs);
-  for (const i of inputs) i.privateKey.fill(0);
-  return { rawTx, to, amount, fee, change, changeAddress, inputs: selected.length };
+  try {
+    const rawTx = buildSignedTx(accountType, inputs, outs);
+    return { rawTx, to, amount, fee, change, changeAddress, inputs: selected.length };
+  } finally {
+    for (const i of inputs) i.privateKey.fill(0);
+  }
 }
 
 export async function broadcastSeedSend(p: PreparedSeedSend): Promise<SendResult> {
