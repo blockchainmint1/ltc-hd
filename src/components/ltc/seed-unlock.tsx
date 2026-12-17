@@ -1,3 +1,4 @@
+import { NEVER_RECORD, NO_PASSWORD_MANAGER } from "@/lib/ltc/secret-input";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -65,14 +66,16 @@ export function SeedUnlock({ secret, onChange }: Props) {
   }
 
   return (
-    <Card className="mt-6 p-4 sm:p-6">
+    <Card className="mt-6 p-4 sm:p-6" {...NEVER_RECORD}>
       <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Import recovery phrase
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         12–24 BIP39 words. Everything happens in your browser: keys are derived
         and transactions signed locally, and the phrase is never written to
-        disk or transmitted. Prefer the Ledger option for large balances.
+        disk or transmitted. Prefer the Ledger option for large balances. A pasted
+        phrase also stays on your clipboard — copy something else afterwards
+        to clear it.
       </p>
 
       <div className="mt-4">
@@ -86,6 +89,7 @@ export function SeedUnlock({ secret, onChange }: Props) {
               rows={3}
               spellCheck={false}
               autoComplete="off"
+              {...NO_PASSWORD_MANAGER}
               value={phrase}
               onChange={(e) => setPhrase(e.target.value)}
               placeholder="word1 word2 word3 …"
@@ -98,6 +102,7 @@ export function SeedUnlock({ secret, onChange }: Props) {
               type="password"
               spellCheck={false}
               autoComplete="off"
+              {...NO_PASSWORD_MANAGER}
               value={phrase}
               onChange={(e) => setPhrase(e.target.value)}
               placeholder="word1 word2 word3 …"
@@ -124,6 +129,7 @@ export function SeedUnlock({ secret, onChange }: Props) {
             id="pass"
             type="password"
             autoComplete="off"
+              {...NO_PASSWORD_MANAGER}
             value={passphrase}
             onChange={(e) => setPassphrase(e.target.value)}
             className="mt-2 font-mono"

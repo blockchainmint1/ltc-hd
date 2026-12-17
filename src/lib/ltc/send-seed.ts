@@ -39,7 +39,10 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
   addressToScript(to);
   if (!sendMax && params.amount <= 0) throw new Error("Enter an amount to send");
   if (!sendMax && params.amount < 10000) throw new Error("Minimum send is 0.0001 LTC — smaller amounts get rejected by the network");
-  if (!Number.isFinite(feeRate) || feeRate > MAX_FEE_RATE || feeRate <= 0) throw new Error("Fee rate must be greater than zero");
+  if (!Number.isFinite(feeRate) || feeRate <= 0) throw new Error("Fee rate must be greater than zero");
+  if (feeRate > MAX_FEE_RATE) throw new Error(`Fee rate is too high — the most this wallet allows is ${MAX_FEE_RATE} lit/vB`);
+  // An uncompressed public key is 32 bytes longer; +1 covers signature-length variation.
+  const extraPerInput = singleKey && !singleKey.compressed ? 33 : 0;
 
   log("Fetching unspent outputs…");
   const utxos: Selected[] = [];
@@ -61,14 +64,14 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
       selected.push(u);
       total += u.value;
     }
-    fee = Math.ceil((estimateVsize(selected.length, 1, accountType) + (singleKey && !singleKey.compressed ? 32 * selected.length : 0)) * feeRate);
+    fee = Math.ceil((estimateVsize(selected.length, 1, accountType) + extraPerInput * selected.length) * feeRate);
     amount = total - fee;
     if (amount <= DUST) throw new Error("Balance too small to cover the network fee");
   } else {
     for (const u of utxos) {
       selected.push(u);
       total += u.value;
-      fee = Math.ceil((estimateVsize(selected.length, 2, accountType) + (singleKey && !singleKey.compressed ? 32 * selected.length : 0)) * feeRate);
+      fee = Math.ceil((estimateVsize(selected.length, 2, accountType) + extraPerInput * selected.length) * feeRate);
       if (total >= amount + fee) break;
     }
     if (total < amount + fee) {
@@ -111,7 +114,12 @@ export async function prepareSeedSend(params: SeedSendParams): Promise<PreparedS
     let n = 0;
     for (const u of selected) {
       log(`Checking input ${++n}/${selected.length}…`);
-      const prev = Transaction.fromHex(await getTxHex(u.txid));
+      const prevHex = await getTxHex(u.txid);
+      let prev: Transaction;
+      try { prev = Transaction.fromHex(prevHex); }
+      catch {
+        throw new Error("Couldn't read the transaction that funded one of these coins (it may use Litecoin's MWEB format), so its value can't be checked. Nothing was sent.");
+      }
       if (prev.getId() !== u.txid) throw new Error("Explorer returned the wrong transaction. Nothing was sent.");
       const out = prev.outs[u.vout];
       const script = addressToScript(u.address);

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
 import { getAddressStats, formatLtc, explorerUrl, type AddrStats } from "@/lib/ltc/explorer";
 import { SendPanel } from "@/components/ltc/send-panel";
 import { ReceivePanel, type ReceiveAddress } from "@/components/ltc/receive-panel";
+import { NEVER_RECORD } from "@/lib/ltc/secret-input";
 import { PrivateKeyUnlock } from "@/components/ltc/private-key-unlock";
 import { privateKeyAddress, type PrivateKeySecret } from "@/lib/ltc/private-key";
 import { SeedUnlock } from "@/components/ltc/seed-unlock";
@@ -72,8 +73,18 @@ function WalletPage() {
   useEffect(() => setPairing(loadPairing()), []);
   const usingVault = source === "vault" && pairing !== null;
   const [secret, setSecret] = useState<SeedSecret | null>(null);
-  const [keySecret, setKeySecret] = useState<PrivateKeySecret | null>(null);
-  useEffect(() => () => { keySecret?.privateKey.fill(0); }, [keySecret]);
+  const [keySecret, setKeySecretState] = useState<PrivateKeySecret | null>(null);
+  // Wipe the old key explicitly whenever it is replaced or forgotten, and once
+  // more when the page is left. (Not an effect keyed on the key itself: that
+  // would wipe a freshly imported key under React StrictMode.)
+  const keyRef = useRef<PrivateKeySecret | null>(null);
+  function setKeySecret(next: PrivateKeySecret | null) {
+    const prev = keyRef.current;
+    if (prev && prev !== next) prev.privateKey.fill(0);
+    keyRef.current = next;
+    setKeySecretState(next);
+  }
+  useEffect(() => () => { keyRef.current?.privateKey.fill(0); keyRef.current = null; }, []);
   const usingKey = source === "key" && keySecret !== null;
   const usingSeed = source === "seed" && secret !== null;
   const needsSetup = (source === "seed" && !secret) || (source === "vault" && !pairing) || (source === "key" && !keySecret);
@@ -590,7 +601,7 @@ function WalletPage() {
                     </a>
                   </div>
                   {wifs[r.path] && (
-                    <div className="mt-3 rounded border border-destructive/50 bg-destructive/5 p-3">
+                    <div className="mt-3 rounded border border-destructive/50 bg-destructive/5 p-3" {...NEVER_RECORD}>
                       <div className="font-mono text-xs uppercase tracking-widest text-destructive">
                         Private key (WIF · compressed)
                       </div>

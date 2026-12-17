@@ -20,6 +20,15 @@ describe("private-key imports", () => {
     expect(importPrivateKey(wif())).toEqual(importPrivateKey("0x" + hex));
     expect(privateKeyAddress(importPrivateKey(hex), "legacy").address).toBe("LVuDpNCSSj6pQ7t9Pv6d6sUkLKoqDEVUnJ");
   });
+  it("reaches the old uncompressed address from a hex key when asked", () => {
+    const secret = importPrivateKey("0X" + hex.toUpperCase(), { hexUncompressed: true });
+    expect(secret.compressed).toBe(false);
+    expect(privateKeyAddress(secret, "legacy").address).toBe("LYWKqJhtPeGyBAw7WC8R3F7ovxtzAiubdM");
+    expect(importPrivateKey(hex).compressed).toBe(true);
+  });
+  it("explains that encrypted BIP38 keys are not supported", () => {
+    expect(() => importPrivateKey("6P" + "R".repeat(56))).toThrow("BIP38");
+  });
   it("preserves uncompressed WIF and restricts it to Legacy", () => {
     const secret = importPrivateKey(wif(0xb0, false));
     expect(secret.compressed).toBe(false);

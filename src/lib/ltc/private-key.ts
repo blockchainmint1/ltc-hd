@@ -6,13 +6,27 @@ import type { LtcAccountType, LtcAddress } from "./ledger-btc";
 
 export type PrivateKeySecret = { privateKey: Uint8Array; compressed: boolean };
 
-/** Litecoin mainnet WIF (including checksum) or a 32-byte hex scalar. */
-export function importPrivateKey(input: string): PrivateKeySecret {
+const HEX_KEY = /^(?:0[xX])?[0-9a-fA-F]{64}$/;
+
+/** True when the text is a raw 64-character hex key (which doesn't say how its address was made). */
+export function looksLikeHexKey(input: string): boolean {
+  return HEX_KEY.test(input.trim());
+}
+
+/**
+ * Litecoin mainnet WIF (including checksum) or a 32-byte hex scalar.
+ * A WIF says whether its public key is compressed; hex doesn't, so the caller
+ * chooses with `hexUncompressed` (old wallets used uncompressed keys).
+ */
+export function importPrivateKey(input: string, opts: { hexUncompressed?: boolean } = {}): PrivateKeySecret {
   const text = input.trim();
   let privateKey: Uint8Array;
   let compressed = true;
-  if (/^(?:0x)?[0-9a-fA-F]{64}$/.test(text)) {
-    const hex = text.replace(/^0x/, "");
+  if (/^6P[1-9A-HJ-NP-Za-km-z]{56}$/.test(text))
+    throw new Error("Encrypted (BIP38) keys that start with 6P are not supported — decrypt it in the wallet that made it first");
+  if (HEX_KEY.test(text)) {
+    const hex = text.replace(/^0[xX]/, "");
+    compressed = !opts.hexUncompressed;
     privateKey = Uint8Array.from(hex.match(/../g)!.map((byte) => parseInt(byte, 16)));
   } else {
     let raw: Uint8Array;
