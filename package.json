@@ -1,5 +1,7 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "ltc-wallet",
+  "version": "2.2.0",
+  "license": "MIT",
   "private": true,
   "sideEffects": false,
   "type": "module",

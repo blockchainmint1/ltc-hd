@@ -8,6 +8,8 @@ export const Route = createFileRoute("/terms")({
       { name: "description", content: "Terms of use for LTC Wallet. Experimental self-custody software, provided as-is." },
       { property: "og:title", content: "Terms — LTC Wallet" },
       { property: "og:description", content: "Experimental self-custody software, provided as-is." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: TermsPage,
@@ -20,7 +22,7 @@ function TermsPage() {
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
         <h1 className="font-mono text-3xl font-bold tracking-tight md:text-5xl">Terms of Use</h1>
         <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          Last updated: May 23, 2026
+          Last updated: December 17, 2026
         </p>
 
         <section className="mt-10 space-y-6 text-sm leading-relaxed text-muted-foreground">
@@ -78,9 +80,10 @@ function TermsPage() {
               Third-party networks
             </h2>
             <p>
-              The Software broadcasts transactions to public blockchains (Ethereum, BNB Smart Chain, Base)
-              via public RPC providers. We do not operate those networks or providers and are not
-              responsible for outages, censorship, reorganizations, or fees.
+              The Software reads Litecoin address and transaction information and broadcasts Litecoin
+              transactions through litecoinspace.org. We do not operate the Litecoin network or that
+              service and are not responsible for outages, censorship, reorganizations, inaccurate data,
+              or network fees.
             </p>
           </div>
 

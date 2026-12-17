@@ -10,6 +10,18 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.2.0",
+    date: "2026-12-17",
+    changes: [
+      "Import Litecoin WIF or hexadecimal private keys, including old-style uncompressed legacy keys",
+      "Scan private-key QR codes with the camera and review every send before broadcasting",
+      "Keep imported keys in tab memory only, with password-manager and visit-recording exclusions",
+      "Add enforced browser security headers on published hosts while preserving Ledger, camera, and Vault access",
+      "Apply independent audit fixes to signatures, confirmed-coin selection, fees, change addresses, and Vault verification",
+      "Prepare the public repository with an MIT license, security reporting guidance, and corrected Litecoin terms",
+    ],
+  },
+  {
     version: "v2.1.0",
     date: "2026-08-20",
     changes: [
@@ -54,6 +66,8 @@ export const Route = createFileRoute("/change-log")({
       { name: "description", content: "Version history and updates." },
       { property: "og:title", content: "Changelog — LTC Wallet" },
       { property: "og:description", content: "Version history and updates." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ChangeLogPage,

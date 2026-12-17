@@ -139,6 +139,10 @@ Keep changes focused, preserve Ledger and Vault signing boundaries, and add safe
 
 **Production changes require independent third-party security review before publication.** Do not treat this README, a test result, or a previous review as approval for a new release.
 
+### Security and license
+
+Report vulnerabilities privately using [our security policy](SECURITY.md). The source code is available under the [MIT License](LICENSE).
+
 ---
 
 <div align="center">
